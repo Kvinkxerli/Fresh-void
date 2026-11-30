@@ -12,6 +12,9 @@ from PySide6.QtWidgets import (
     QComboBox,
 )
 
+from main import Player_window
+
+
 class AudioPlayer(QObject):
     position_changed = Signal(int)
     duration_changed = Signal(int)
@@ -66,7 +69,7 @@ class AudioPlayer(QObject):
         return self.audio_output.isMuted()
 
 
-class MainWindow(QMainWindow):
+class PlayerWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self._is_seeking = False
@@ -144,7 +147,9 @@ class MainWindow(QMainWindow):
             self.slider_timeline.setValue(0)
             self.player.load_file(os.path.join("music", filename), auto_play=True)
 
-app = QApplication(sys.argv)
-window = MainWindow()
-window.show()
-sys.exit(app.exec())
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = PlayerWindow()
+    window.show()
+    sys.exit(app.exec())
