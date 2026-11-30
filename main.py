@@ -1,47 +1,30 @@
 import sys
 
-from PySide6.QtCore import (
-    QCoreApplication,
-    QMetaObject,
-    QSize,
-    Qt,
-)
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QApplication,
-    QFrame,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QMainWindow,
-    QPushButton,
-    QSizePolicy,
-    QVBoxLayout,
-    QWidget,
-)
-import os
-import sys
-from PySide6.QtCore import QObject, QUrl, Signal, Qt
-from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
-from PySide6.QtWidgets import (
-    QMainWindow,
-    QWidget,
-    QPushButton,
-    QApplication,
-    QSlider,
-    QGridLayout,
-    QComboBox,
-)
+    QApplication)
 
 from login_screen import LoginWindow
 from player import PlayerWindow
+from theme import apply_dark_theme
 
-app=QApplication(sys.argv)
+def main():
+    app=QApplication(sys.argv)
+    apply_dark_theme(app)
 
-login_window=LoginWindow()
-Player_window=PlayerWindow()
-app_win=None
+    login_window=LoginWindow()
+    player_window=PlayerWindow()
 
-login_window.show()
+    login_window.show()
 
-sys.exit(app.exec())
+    def on_login_successful(username: str):
+        player_window.setWindowTitle(f"Fresh Void — {username}")
+        player_window.show()
+        login_window.close()
+
+    login_window.login_successful.connect(on_login_successful)
+    login_window.show()
+
+    sys.exit(app.exec())
+
+if __name__ == "__main__":
+    main()

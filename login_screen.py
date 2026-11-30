@@ -253,11 +253,18 @@ class LoginWindow(QMainWindow):
         password = self.ui.lineEdit_2.text()
         mail = self.ui.lineEdit_3.text().strip()
 
+        if not username or not password:
+            print("Введите логин и пароль")
+            return
+
         print("Ввод:", username, mail, password)
+        self.login_successful.emit(username)
 
 
 if __name__ == "__main__":
+    from theme import apply_dark_theme
     app = QApplication(sys.argv)
+    apply_dark_theme(app)
     window = LoginWindow()
     window.show()
     sys.exit(app.exec())
