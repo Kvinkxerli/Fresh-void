@@ -1,11 +1,14 @@
+import os
 import sys
+from pymongo import MongoClient
+from email_validator import validate_email, EmailNotValidError
 
 from PySide6.QtCore import (
     QCoreApplication,
     QMetaObject,
     QSize,
     Qt,
-    Signal
+    Signal, QEvent
 )
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
@@ -244,21 +247,77 @@ class LoginWindow(QMainWindow):
 
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
-
         self.ui.lineEdit_2.setEchoMode(QLineEdit.EchoMode.Password)
         self.ui.pushButton.clicked.connect(self._on_submit)
+
+        # save_resolution(self,)
 
     def _on_submit(self):
         username = self.ui.lineEdit.text().strip()
         password = self.ui.lineEdit_2.text()
         mail = self.ui.lineEdit_3.text().strip()
+        res_correct_mail = check_email(mail)
 
         if not username or not password:
-            print("Введите логин и пароль")
+            print("Введите логин, пароль")
             return
 
-        print("Ввод:", username, mail, password)
-        self.login_successful.emit(username)
+        client = MongoClient('localhost', 27017)
+        db = client['fresh-void']
+        users_db = db["users"]
+
+        user = users_db.find_one({"username": username})
+
+        if user is None:
+            # --- РЕГИСТРАЦИЯ ---
+            # сначала валидируем почту и прерываем, если она плохая
+            if not res_correct_mail["valid"]:
+                print("Не валидная почта:", res_correct_mail.get("error"))
+                return
+
+            # проверяем, не занят ли email (только теперь, когда он корректный)
+            if users_db.find_one({"email": mail}):
+                print("Этот email уже используется другим пользователем")
+                return
+
+            total_users = users_db.count_documents({})
+            user_data = {
+                "username": username,
+                "email": mail,
+                "password_hash": password,
+                "role": 1,
+                "id": total_users + 1,
+            }
+            users_db.insert_one(user_data)
+            print(f"Пользователь {username} успешно зарегистрирован и выполнен вход")
+
+        else:
+            # --- ВХОД ---
+            if password == user["password_hash"]:
+                print(f"Успешный вход {username}")
+                print("Ввод:", username, mail, password)
+                self.login_successful.emit(username)
+            else:
+                print("Неверный пароль")
+                print("Ввод:", username, mail, password)
+
+def check_email(mail): #Проверка почты на валидность
+    try:
+        result = validate_email(mail, check_deliverability=False)
+        return {
+            "valid": True,
+            "normalized": result.normalized,
+            "local_part": result.local_part,
+            "domain": result.domain,
+        }
+    except EmailNotValidError as e:
+        return {"valid": False, "error": str(e)}
+
+# def save_resolution(self,obj,event):
+#     if obj is self and event.type() == QEvent.Type.Resize:
+#         print(f"Окно изменилось: {event.size().width()}x{event.size().height()}")
+#     settings_txt=open("settings.txt","w")
+#     settings_txt.write(f'{event.size().width()},{event.size().height()}')
 
 
 if __name__ == "__main__":

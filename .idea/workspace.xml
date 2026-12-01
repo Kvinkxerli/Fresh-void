@@ -4,12 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="43433fa1-bec1-45b0-b56a-20b25fe72fe8" name="Changes" comment="закончили работу над окном логина и приступаем к мейн окну">
+    <list default="true" id="43433fa1-bec1-45b0-b56a-20b25fe72fe8" name="Changes" comment="Исправлены ошибки,main работает как надо и добавлен файл theme чтоб тема qt была у всех одна">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/login_screen.py" beforeDir="false" afterPath="$PROJECT_DIR$/login_screen.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/player.py" beforeDir="false" afterPath="$PROJECT_DIR$/player.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ui_login.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/theme.py" beforeDir="false" afterPath="$PROJECT_DIR$/theme.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -30,9 +29,11 @@
   <component name="PropertiesComponent"><![CDATA[{
   "keyToString": {
     "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "Python.home_window.executor": "Run",
     "Python.login_screen.executor": "Run",
     "Python.main.executor": "Run",
     "Python.player.executor": "Run",
+    "Python.theme.executor": "Run",
     "Python.ui_login.executor": "Run",
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
@@ -84,13 +85,22 @@
       <option name="project" value="LOCAL" />
       <updated>1796063383781</updated>
     </task>
-    <option name="localTasksCounter" value="4" />
+    <task id="LOCAL-00004" summary="Исправлены ошибки,main работает как надо и добавлен файл theme чтоб тема qt была у всех одна">
+      <option name="closed" value="true" />
+      <created>1796068162185</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1796068162185</updated>
+    </task>
+    <option name="localTasksCounter" value="5" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="ЗАПУСК" />
     <MESSAGE value="Добавлена реализация выбора музыки и папка для музыки" />
     <MESSAGE value="закончили работу над окном логина и приступаем к мейн окну" />
-    <option name="LAST_COMMIT_MESSAGE" value="закончили работу над окном логина и приступаем к мейн окну" />
+    <MESSAGE value="Исправлены ошибки,main работает как надо и добавлен файл theme чтоб тема qt была у всех одна" />
+    <option name="LAST_COMMIT_MESSAGE" value="Исправлены ошибки,main работает как надо и добавлен файл theme чтоб тема qt была у всех одна" />
   </component>
 </project>

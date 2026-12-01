@@ -1,0 +1,37 @@
+<RCC>
+  <qresource prefix="icons">
+    <file>icons/account_circle_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/add_2_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/add_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/apps_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/arrow_back_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/arrow_forward_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/cancel_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/check_circle_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/close_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/favorite_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/file_open_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/folder_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/heart_minus_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/home_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/link_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/list_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/menu_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/more_vert_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/music_note_2_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/pause_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/play_arrow_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/queue_music_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/repeat_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/repeat_on_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/repeat_one_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/replay_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/search_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/settings_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/shuffle_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/skip_next_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/volume_mute_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/volume_off_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+    <file>icons/volume_up_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</file>
+  </qresource>
+</RCC>
