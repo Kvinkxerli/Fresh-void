@@ -4,11 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="43433fa1-bec1-45b0-b56a-20b25fe72fe8" name="Changes" comment="Исправлены ошибки,main работает как надо и добавлен файл theme чтоб тема qt была у всех одна">
+    <list default="true" id="43433fa1-bec1-45b0-b56a-20b25fe72fe8" name="Changes" comment="Добавлена работа всякая">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/home_window.py" beforeDir="false" afterPath="$PROJECT_DIR$/home_window.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/login_screen.py" beforeDir="false" afterPath="$PROJECT_DIR$/login_screen.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/theme.py" beforeDir="false" afterPath="$PROJECT_DIR$/theme.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -26,20 +25,20 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "Python.home_window.executor": "Run",
-    "Python.login_screen.executor": "Run",
-    "Python.main.executor": "Run",
-    "Python.player.executor": "Run",
-    "Python.theme.executor": "Run",
-    "Python.ui_login.executor": "Run",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "git-widget-placeholder": "main"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Python.home_window.executor&quot;: &quot;Run&quot;,
+    &quot;Python.login_screen.executor&quot;: &quot;Run&quot;,
+    &quot;Python.main.executor&quot;: &quot;Run&quot;,
+    &quot;Python.player.executor&quot;: &quot;Run&quot;,
+    &quot;Python.theme.executor&quot;: &quot;Run&quot;,
+    &quot;Python.ui_login.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="MoveFile.RECENT_KEYS">
       <recent name="D:\Fresh Void\music" />
@@ -93,7 +92,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796068162185</updated>
     </task>
-    <option name="localTasksCounter" value="5" />
+    <task id="LOCAL-00005" summary="Добавлена работа всякая">
+      <option name="closed" value="true" />
+      <created>1796149104673</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1796149104673</updated>
+    </task>
+    <option name="localTasksCounter" value="6" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -101,6 +108,7 @@
     <MESSAGE value="Добавлена реализация выбора музыки и папка для музыки" />
     <MESSAGE value="закончили работу над окном логина и приступаем к мейн окну" />
     <MESSAGE value="Исправлены ошибки,main работает как надо и добавлен файл theme чтоб тема qt была у всех одна" />
-    <option name="LAST_COMMIT_MESSAGE" value="Исправлены ошибки,main работает как надо и добавлен файл theme чтоб тема qt была у всех одна" />
+    <MESSAGE value="Добавлена работа всякая" />
+    <option name="LAST_COMMIT_MESSAGE" value="Добавлена работа всякая" />
   </component>
 </project>

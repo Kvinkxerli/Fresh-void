@@ -28,6 +28,7 @@ class HomeWindow(QMainWindow):
         self.resize(self.ui.size())
         self.setMinimumSize(self.ui.minimumSize())
         self.setCentralWidget(self.ui.centralWidget())
+        self.load_resolution()
 
         self._sidebar_collapsed = False
         self._sidebar_anim_group = None
@@ -79,6 +80,23 @@ class HomeWindow(QMainWindow):
     def open_about_dialog(self):
         dialog = AboutDialog(self)
         dialog.exec()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        w = event.size().width()
+        h = event.size().height()
+        print(f"Окно изменилось: {w}x{h}")
+        with open("settings.txt", "w", encoding="utf-8") as f:
+            f.write(f"{w},{h}")
+
+    def load_resolution(self):
+        if os.path.exists("settings.txt"):
+            try:
+                with open("settings.txt", "r", encoding="utf-8") as f:
+                    w, h = map(int, f.read().strip().split(","))
+                self.resize(w, h)
+            except ValueError:
+                pass
 
 
 if __name__ == "__main__":

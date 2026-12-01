@@ -249,8 +249,7 @@ class LoginWindow(QMainWindow):
         self.ui.setupUi(self)
         self.ui.lineEdit_2.setEchoMode(QLineEdit.EchoMode.Password)
         self.ui.pushButton.clicked.connect(self._on_submit)
-
-        # save_resolution(self,)
+        self.load_resolution()
 
     def _on_submit(self):
         username = self.ui.lineEdit.text().strip()
@@ -301,6 +300,23 @@ class LoginWindow(QMainWindow):
                 print("Неверный пароль")
                 print("Ввод:", username, mail, password)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        w = event.size().width()
+        h = event.size().height()
+        print(f"Окно изменилось: {w}x{h}")
+        with open("settings.txt", "w", encoding="utf-8") as f:
+            f.write(f"{w},{h}")
+
+    def load_resolution(self):
+        if os.path.exists("settings.txt"):
+            try:
+                with open("settings.txt", "r", encoding="utf-8") as f:
+                    w, h = map(int, f.read().strip().split(","))
+                self.resize(w, h)
+            except ValueError:
+                pass
+
 def check_email(mail): #Проверка почты на валидность
     try:
         result = validate_email(mail, check_deliverability=False)
@@ -313,11 +329,6 @@ def check_email(mail): #Проверка почты на валидность
     except EmailNotValidError as e:
         return {"valid": False, "error": str(e)}
 
-# def save_resolution(self,obj,event):
-#     if obj is self and event.type() == QEvent.Type.Resize:
-#         print(f"Окно изменилось: {event.size().width()}x{event.size().height()}")
-#     settings_txt=open("settings.txt","w")
-#     settings_txt.write(f'{event.size().width()},{event.size().height()}')
 
 
 if __name__ == "__main__":
