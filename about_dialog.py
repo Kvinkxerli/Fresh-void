@@ -37,7 +37,7 @@ class AboutDialog(QDialog):
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         subtitle.setStyleSheet("font-size: 13px; color: #cccccc;")
 
-        creators = QLabel("<b>Создатели:</b> Kvinkxerli и Lable")
+        creators = QLabel("<b>Создатели:</b> Kvinkxerli и Kniewew")
         creators.setAlignment(Qt.AlignmentFlag.AlignCenter)
         creators.setStyleSheet("font-size: 13px;")
 

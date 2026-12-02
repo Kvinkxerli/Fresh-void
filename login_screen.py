@@ -1,6 +1,8 @@
 import os
 import sys
-from pymongo import MongoClient
+import psycopg2
+from psycopg2 import Error, connect
+from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 from email_validator import validate_email, EmailNotValidError
 
 from PySide6.QtCore import (
@@ -251,6 +253,7 @@ class LoginWindow(QMainWindow):
         self.ui.pushButton.clicked.connect(self._on_submit)
         self.load_resolution()
 
+
     def _on_submit(self):
         username = self.ui.lineEdit.text().strip()
         password = self.ui.lineEdit_2.text()
@@ -261,13 +264,12 @@ class LoginWindow(QMainWindow):
             print("Введите логин, пароль")
             return
 
-        client = MongoClient('localhost', 27017)
-        db = client['fresh-void']
-        users_db = db["users"]
 
-        user = users_db.find_one({"username": username})
+        user=zapros_to_bd(f"SELECT username FROM users WHERE username='{username}';")
+        user_email=zapros_to_bd(f"SELECT mail FROM users WHERE mail='{mail}';")
+        print(user)
 
-        if user is None:
+        if not user :
             # --- РЕГИСТРАЦИЯ ---
             # сначала валидируем почту и прерываем, если она плохая
             if not res_correct_mail["valid"]:
@@ -275,30 +277,22 @@ class LoginWindow(QMainWindow):
                 return
 
             # проверяем, не занят ли email (только теперь, когда он корректный)
-            if users_db.find_one({"email": mail}):
+            if user_email:
                 print("Этот email уже используется другим пользователем")
                 return
 
-            total_users = users_db.count_documents({})
-            user_data = {
-                "username": username,
-                "email": mail,
-                "password_hash": password,
-                "role": 1,
-                "id": total_users + 1,
-            }
-            users_db.insert_one(user_data)
+            inser_user=zapros_to_bd(f"INSERT INTO users (username,mail,password,status) VALUES ('{username}','{mail}','{password}','user')")
             print(f"Пользователь {username} успешно зарегистрирован и выполнен вход")
 
-        else:
-            # --- ВХОД ---
-            if password == user["password_hash"]:
-                print(f"Успешный вход {username}")
-                print("Ввод:", username, mail, password)
-                self.login_successful.emit(username)
-            else:
-                print("Неверный пароль")
-                print("Ввод:", username, mail, password)
+        # else:
+        #     # --- ВХОД ---
+        #     if password == user["password_hash"]:
+        #         print(f"Успешный вход {username}")
+        #         print("Ввод:", username, mail, password)
+        #         self.login_successful.emit(username)
+        #     else:
+        #         print("Неверный пароль")
+        #         print("Ввод:", username, mail, password)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -328,6 +322,30 @@ def check_email(mail): #Проверка почты на валидность
         }
     except EmailNotValidError as e:
         return {"valid": False, "error": str(e)}
+
+def zapros_to_bd(zapros):
+        try:
+            # Подключение к существующей базе данных
+            connection = psycopg2.connect(user="postgres",
+                                          # пароль, который указали при установке PostgreSQL
+                                          password="1111",
+                                          host="127.0.0.1",
+                                          port="5432",
+                                          database="fresh_void")
+
+            # Курсор для выполнения операций с базой данных
+            cursor = connection.cursor()
+            cursor.execute(zapros)
+            # Получить результат
+            record = cursor.fetchall()
+            connection.commit()
+            cursor.close()
+            connection.close()
+
+            return record
+
+        except (Exception, Error) as error:
+            print("Ошибка при работе с PostgreSQL", error)
 
 
 
