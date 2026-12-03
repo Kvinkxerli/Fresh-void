@@ -265,8 +265,9 @@ class LoginWindow(QMainWindow):
             return
 
 
-        user=zapros_to_bd(f"SELECT username FROM users WHERE username='{username}';")
-        user_email=zapros_to_bd(f"SELECT mail FROM users WHERE mail='{mail}';")
+        user=zapros_to_bd("SELECT username FROM users WHERE username=(%s)",(username,),True)
+        user_email=zapros_to_bd("SELECT mail FROM users WHERE mail=(%s)",(mail,),True)
+        user_password=zapros_to_bd("SELECT password FROM users WHERE password=(%s)",(password,),True)
         print(user)
 
         if not user :
@@ -281,18 +282,18 @@ class LoginWindow(QMainWindow):
                 print("Этот email уже используется другим пользователем")
                 return
 
-            inser_user=zapros_to_bd(f"INSERT INTO users (username,mail,password,status) VALUES ('{username}','{mail}','{password}','user')")
+            inser_user=zapros_to_bd('INSERT INTO users (username,mail,password,status) VALUES (%s,%s,%s,%s)',(username,mail,password,"user"),False)
             print(f"Пользователь {username} успешно зарегистрирован и выполнен вход")
 
-        # else:
-        #     # --- ВХОД ---
-        #     if password == user["password_hash"]:
-        #         print(f"Успешный вход {username}")
-        #         print("Ввод:", username, mail, password)
-        #         self.login_successful.emit(username)
-        #     else:
-        #         print("Неверный пароль")
-        #         print("Ввод:", username, mail, password)
+        else:
+            # --- ВХОД ---
+            if username== user and password==user_password:
+                print(f"Успешный вход {username}")
+                print("Ввод:", username, mail, password)
+                self.login_successful.emit(username)
+            else:
+                print("Неверный пароль или имя")
+                print("Ввод:", username, mail, password)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -323,29 +324,41 @@ def check_email(mail): #Проверка почты на валидность
     except EmailNotValidError as e:
         return {"valid": False, "error": str(e)}
 
-def zapros_to_bd(zapros):
-        try:
-            # Подключение к существующей базе данных
-            connection = psycopg2.connect(user="postgres",
-                                          # пароль, который указали при установке PostgreSQL
-                                          password="1111",
-                                          host="127.0.0.1",
-                                          port="5432",
-                                          database="fresh_void")
-
-            # Курсор для выполнения операций с базой данных
-            cursor = connection.cursor()
+def zapros_to_bd(zapros,params=None,fetch=True):
+    connection = None
+    cursor = None
+    try:
+        # Подключение к существующей базе данных
+        connection = psycopg2.connect(user="postgres",
+                                      # пароль, который указали при установке PostgreSQL
+                                      password="1111",
+                                      host="127.0.0.1",
+                                      port="5432",
+                                      database="fresh_void")
+        # Курсор для выполнения операций с базой данных
+        cursor = connection.cursor()
+        if params is not None:
+            cursor.execute(zapros,params)
+        else:
             cursor.execute(zapros)
-            # Получить результат
+
+        if fetch:
             record = cursor.fetchall()
             connection.commit()
-            cursor.close()
-            connection.close()
-
             return record
-
-        except (Exception, Error) as error:
-            print("Ошибка при работе с PostgreSQL", error)
+        else:
+            connection.commit()
+            return True
+    except (Exception, psycopg2.Error) as error:
+        if connection:
+            connection.rollback()
+        print(f"Ошибка при работе с PostgreSQL: {error}")
+        return None
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
 
 
 

@@ -4,9 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="43433fa1-bec1-45b0-b56a-20b25fe72fe8" name="Changes" comment="доделана реализация сохранения размера">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-    </list>
+    <list default="true" id="43433fa1-bec1-45b0-b56a-20b25fe72fe8" name="Changes" comment="меняем mongodb на postgeSQL" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -106,7 +104,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796150470395</updated>
     </task>
-    <option name="localTasksCounter" value="7" />
+    <task id="LOCAL-00007" summary="меняем mongodb на postgeSQL">
+      <option name="closed" value="true" />
+      <created>1796226398537</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1796226398537</updated>
+    </task>
+    <option name="localTasksCounter" value="8" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -116,6 +122,7 @@
     <MESSAGE value="Исправлены ошибки,main работает как надо и добавлен файл theme чтоб тема qt была у всех одна" />
     <MESSAGE value="Добавлена работа всякая" />
     <MESSAGE value="доделана реализация сохранения размера" />
-    <option name="LAST_COMMIT_MESSAGE" value="доделана реализация сохранения размера" />
+    <MESSAGE value="меняем mongodb на postgeSQL" />
+    <option name="LAST_COMMIT_MESSAGE" value="меняем mongodb на postgeSQL" />
   </component>
 </project>
