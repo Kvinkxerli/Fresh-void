@@ -4,7 +4,13 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="43433fa1-bec1-45b0-b56a-20b25fe72fe8" name="Changes" comment="меняем mongodb на postgeSQL" />
+    <list default="true" id="43433fa1-bec1-45b0-b56a-20b25fe72fe8" name="Changes" comment="закончили работу над окном логина и приступаем к мейн окну">
+      <change beforePath="$PROJECT_DIR$/.idea/Fresh Void.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/Fresh Void.iml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/home_window.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/home_window.ui" beforeDir="false" afterPath="$PROJECT_DIR$/home_window.ui" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -13,6 +19,18 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;Kniewew&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/Kvinkxerli/Fresh-void.git&quot;,
+    &quot;accountId&quot;: &quot;cd822ba2-42e6-497f-b789-b9227946198a&quot;
+  }
+}</component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 2
 }</component>
@@ -21,20 +39,20 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;Python.home_window.executor&quot;: &quot;Run&quot;,
-    &quot;Python.login_screen.executor&quot;: &quot;Run&quot;,
-    &quot;Python.main.executor&quot;: &quot;Run&quot;,
-    &quot;Python.player.executor&quot;: &quot;Run&quot;,
-    &quot;Python.theme.executor&quot;: &quot;Run&quot;,
-    &quot;Python.ui_login.executor&quot;: &quot;Run&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;main&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "Python.about_dialog.executor": "Run",
+    "Python.home_window.executor": "Run",
+    "Python.login_screen.executor": "Run",
+    "Python.main.executor": "Run",
+    "Python.player.executor": "Run",
+    "Python.ui_login.executor": "Run",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "git-widget-placeholder": "main"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="MoveFile.RECENT_KEYS">
       <recent name="D:\Fresh Void\music" />
@@ -80,49 +98,13 @@
       <option name="project" value="LOCAL" />
       <updated>1796063383781</updated>
     </task>
-    <task id="LOCAL-00004" summary="Исправлены ошибки,main работает как надо и добавлен файл theme чтоб тема qt была у всех одна">
-      <option name="closed" value="true" />
-      <created>1796068162185</created>
-      <option name="number" value="00004" />
-      <option name="presentableId" value="LOCAL-00004" />
-      <option name="project" value="LOCAL" />
-      <updated>1796068162185</updated>
-    </task>
-    <task id="LOCAL-00005" summary="Добавлена работа всякая">
-      <option name="closed" value="true" />
-      <created>1796149104673</created>
-      <option name="number" value="00005" />
-      <option name="presentableId" value="LOCAL-00005" />
-      <option name="project" value="LOCAL" />
-      <updated>1796149104673</updated>
-    </task>
-    <task id="LOCAL-00006" summary="доделана реализация сохранения размера">
-      <option name="closed" value="true" />
-      <created>1796150470395</created>
-      <option name="number" value="00006" />
-      <option name="presentableId" value="LOCAL-00006" />
-      <option name="project" value="LOCAL" />
-      <updated>1796150470395</updated>
-    </task>
-    <task id="LOCAL-00007" summary="меняем mongodb на postgeSQL">
-      <option name="closed" value="true" />
-      <created>1796226398537</created>
-      <option name="number" value="00007" />
-      <option name="presentableId" value="LOCAL-00007" />
-      <option name="project" value="LOCAL" />
-      <updated>1796226398537</updated>
-    </task>
-    <option name="localTasksCounter" value="8" />
+    <option name="localTasksCounter" value="4" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="ЗАПУСК" />
     <MESSAGE value="Добавлена реализация выбора музыки и папка для музыки" />
     <MESSAGE value="закончили работу над окном логина и приступаем к мейн окну" />
-    <MESSAGE value="Исправлены ошибки,main работает как надо и добавлен файл theme чтоб тема qt была у всех одна" />
-    <MESSAGE value="Добавлена работа всякая" />
-    <MESSAGE value="доделана реализация сохранения размера" />
-    <MESSAGE value="меняем mongodb на postgeSQL" />
-    <option name="LAST_COMMIT_MESSAGE" value="меняем mongodb на postgeSQL" />
+    <option name="LAST_COMMIT_MESSAGE" value="закончили работу над окном логина и приступаем к мейн окну" />
   </component>
 </project>
