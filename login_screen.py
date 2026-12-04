@@ -10,7 +10,7 @@ from PySide6.QtCore import (
     QMetaObject,
     QSize,
     Qt,
-    Signal, QEvent
+    Signal, QEvent,QTimer
 )
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
 
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
@@ -82,9 +81,6 @@ class Ui_MainWindow(object):
 
         self.label_3.setStyleSheet(
             u"color:#ffffff; background-color:rgba(21,21,21,0);"
-        )
-        self.label_3.setAlignment(
-            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
         )
 
         # Подзаголовок не должен занимать лишнее место
@@ -163,6 +159,8 @@ class Ui_MainWindow(object):
 
         self.verticalLayout_2.addSpacing(10)
 
+        self.ErrorMessage = QLabel("",self.Frame)
+
         self.pushButton = QPushButton(self.Frame)
         self.pushButton.setObjectName(u"pushButton")
 
@@ -172,6 +170,7 @@ class Ui_MainWindow(object):
             QSizePolicy.Policy.Fixed,
             QSizePolicy.Policy.Fixed
         )
+
 
         font2 = QFont()
         font2.setPointSize(12)
@@ -184,8 +183,23 @@ class Ui_MainWindow(object):
             u"border-radius:10px;"
         )
 
+        self.ErrorMessage.setFont(font1)
+
+        self.ErrorMessage.setStyleSheet(
+            u"color:rgba(255,255,255,255);"
+        )
+        self.ErrorMessage.setAlignment(
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
+        )
+
         self.verticalLayout_2.addWidget(
             self.pushButton,
+            0,
+            Qt.AlignmentFlag.AlignHCenter
+        )
+
+        self.verticalLayout_2.addWidget(
+            self.ErrorMessage,
             0,
             Qt.AlignmentFlag.AlignHCenter
         )
@@ -241,6 +255,9 @@ class Ui_MainWindow(object):
             )
         )
 
+def Save_session(user,user_password,user_email):
+    with open("settings.txt", "a", encoding="utf-8") as f:
+        f.write(f"\n{user},{user_password},{user_email}")
 
 class LoginWindow(QMainWindow):
     login_successful = Signal(str)
@@ -253,54 +270,68 @@ class LoginWindow(QMainWindow):
         self.ui.pushButton.clicked.connect(self._on_submit)
         self.load_resolution()
 
+        self.timer=QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(lambda: self.ui.ErrorMessage.setText(""))
 
     def _on_submit(self):
         username = self.ui.lineEdit.text().strip()
-        password = self.ui.lineEdit_2.text()
+        password = self.ui.lineEdit_2.text().strip()
         mail = self.ui.lineEdit_3.text().strip()
-        res_correct_mail = check_email(mail)
 
         if not username or not password:
-            print("Введите логин, пароль")
+            self.ui.ErrorMessage.setText('Заполните все данные')
+            self.timer.start(5000)
             return
 
+        user=zapros_to_bd("SELECT username FROM users WHERE username=%s",(username,),True)
+        user_email=zapros_to_bd("SELECT mail FROM users WHERE username=%s",(username,),True)
+        user_password=zapros_to_bd("SELECT password FROM users WHERE username=%s",(username,),True)
 
-        user=zapros_to_bd("SELECT username FROM users WHERE username=(%s)",(username,),True)
-        user_email=zapros_to_bd("SELECT mail FROM users WHERE mail=(%s)",(mail,),True)
-        user_password=zapros_to_bd("SELECT password FROM users WHERE password=(%s)",(password,),True)
-        print(user)
+        # 1. Ошибка БД — проверяем первой и отдельно
+        if None in (user, user_email, user_password):
+            self.ui.ErrorMessage.setText("Ошибка базы данных, попробуйте позже")
+            self.timer.start(5000)
+            return
 
-        if not user :
+        if not user:
             # --- РЕГИСТРАЦИЯ ---
-            # сначала валидируем почту и прерываем, если она плохая
+            res_correct_mail = check_email(mail)
             if not res_correct_mail["valid"]:
-                print("Не валидная почта:", res_correct_mail.get("error"))
+                self.ui.ErrorMessage.setText("Не валидная почта")
+                self.timer.start(5000)
                 return
 
-            # проверяем, не занят ли email (только теперь, когда он корректный)
             if user_email:
-                print("Этот email уже используется другим пользователем")
+                self.ui.ErrorMessage.setText("Этот email уже используется другим пользователем")
+                self.timer.start(5000)
                 return
 
-            inser_user=zapros_to_bd('INSERT INTO users (username,mail,password,status) VALUES (%s,%s,%s,%s)',(username,mail,password,"user"),False)
+            result=zapros_to_bd('INSERT INTO users (username,mail,password,status) VALUES (%s,%s,%s,%s)',(username,mail,password,"user"),False)
+            if result is None:
+                self.ui.ErrorMessage.setText("Ошибка базы данных, попробуйте позже")
+                self.timer.start(5000)
+                return
+
             print(f"Пользователь {username} успешно зарегистрирован и выполнен вход")
+            self.login_successful.emit(username)
 
         else:
             # --- ВХОД ---
-            if username== user and password==user_password:
+            if user_password[0][0] == password and user_email[0][0] == mail and user[0][0]== username:
                 print(f"Успешный вход {username}")
-                print("Ввод:", username, mail, password)
+                Save_session(user,user_password,user_email)
                 self.login_successful.emit(username)
             else:
-                print("Неверный пароль или имя")
-                print("Ввод:", username, mail, password)
+                self.ui.ErrorMessage.setText("Неверный логин, пароль или почта")
+                self.timer.start(5000)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         w = event.size().width()
         h = event.size().height()
         print(f"Окно изменилось: {w}x{h}")
-        with open("settings.txt", "w", encoding="utf-8") as f:
+        with open("settings.txt", "a", encoding="utf-8") as f:
             f.write(f"{w},{h}")
 
     def load_resolution(self):
@@ -311,6 +342,7 @@ class LoginWindow(QMainWindow):
                 self.resize(w, h)
             except ValueError:
                 pass
+
 
 def check_email(mail): #Проверка почты на валидность
     try:
@@ -341,7 +373,6 @@ def zapros_to_bd(zapros,params=None,fetch=True):
             cursor.execute(zapros,params)
         else:
             cursor.execute(zapros)
-
         if fetch:
             record = cursor.fetchall()
             connection.commit()
@@ -359,7 +390,6 @@ def zapros_to_bd(zapros,params=None,fetch=True):
             cursor.close()
         if connection:
             connection.close()
-
 
 
 if __name__ == "__main__":
