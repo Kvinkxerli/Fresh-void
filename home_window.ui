@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1280</width>
-    <height>720</height>
+    <width>1307</width>
+    <height>787</height>
    </rect>
   </property>
   <property name="minimumSize">
@@ -47,7 +47,7 @@ QPushButton#btn_toggle_sidebar:hover {
     color: #ffffff;
     border-color: #ff5500;
 }
-QPushButton[nav="true"] {
+QPushButton[nav=&quot;true&quot;] {
     text-align: left;
     padding: 10px 14px;
     border: none;
@@ -57,11 +57,11 @@ QPushButton[nav="true"] {
     color: #a8a8b3;
     font-size: 14px;
 }
-QPushButton[nav="true"]:hover {
+QPushButton[nav=&quot;true&quot;]:hover {
     background-color: #1c1c22;
     color: #ffffff;
 }
-QPushButton[nav="true"]:checked {
+QPushButton[nav=&quot;true&quot;]:checked {
     background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:0, stop:0 rgba(255, 85, 0, 45), stop:1 rgba(29, 185, 84, 18));
     border-left: 3px solid #ff5500;
     color: #ffffff;
@@ -96,6 +96,12 @@ QFrame#player_bar {
     </property>
     <item>
      <widget class="QWidget" name="body_container" native="true">
+      <property name="minimumSize">
+       <size>
+        <width>0</width>
+        <height>84</height>
+       </size>
+      </property>
       <layout class="QHBoxLayout" name="layout_body">
        <property name="spacing">
         <number>10</number>
@@ -131,6 +137,10 @@ QFrame#player_bar {
            <width>230</width>
            <height>16777215</height>
           </size>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">border-radius:15px;
+</string>
          </property>
          <property name="frameShape">
           <enum>QFrame::Shape::NoFrame</enum>
@@ -250,18 +260,36 @@ QFrame#player_bar {
            </widget>
           </item>
           <item>
-           <widget class="QPushButton" name="btn_nav_collection">
-            <property name="text">
-             <string>Коллекция</string>
+           <widget class="QComboBox" name="comboBox">
+            <property name="minimumSize">
+             <size>
+              <width>0</width>
+              <height>40</height>
+             </size>
             </property>
-            <property name="checkable">
-             <bool>true</bool>
-            </property>
-            <property name="autoExclusive">
-             <bool>true</bool>
-            </property>
-            <property name="nav" stdset="0">
-             <bool>true</bool>
+            <property name="styleSheet">
+             <string notr="true">QComboBox#comboBox {
+    background-color: rgb(34, 34, 34);
+    color: #ffffff;
+    border: 2px solid #343434;
+    border-radius: 10px;
+    padding-left: 10px;
+}
+
+QComboBox#comboBox::drop-down {
+    border: none;
+    width: 35px;
+}
+
+QComboBox#comboBox::down-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid #ffffff;
+    margin-top: 6px;                   
+    margin-right: 10px;
+}</string>
             </property>
            </widget>
           </item>
@@ -280,6 +308,12 @@ QFrame#player_bar {
           </item>
           <item>
            <widget class="QPushButton" name="btn_about">
+            <property name="mouseTracking">
+             <bool>true</bool>
+            </property>
+            <property name="styleSheet">
+             <string notr="true">border:rgba(00,00,00,0);</string>
+            </property>
             <property name="text">
              <string>О программе</string>
             </property>
@@ -290,6 +324,9 @@ QFrame#player_bar {
           </item>
           <item>
            <widget class="QPushButton" name="btn_account">
+            <property name="styleSheet">
+             <string notr="true">border:rgba(00,00,00,0);</string>
+            </property>
             <property name="text">
              <string>Аккаунт</string>
             </property>
@@ -303,16 +340,132 @@ QFrame#player_bar {
        </item>
        <item>
         <widget class="QFrame" name="content_area">
+         <property name="styleSheet">
+          <string notr="true">border-radius:10px</string>
+         </property>
          <property name="frameShape">
           <enum>QFrame::Shape::StyledPanel</enum>
          </property>
          <layout class="QVBoxLayout" name="layout_content">
           <item>
-           <widget class="QStackedWidget" name="pages_stack">
-            <widget class="QWidget" name="page_home"/>
-            <widget class="QWidget" name="page_search"/>
-            <widget class="QWidget" name="page_collection"/>
+           <widget class="QFrame" name="frameSearch">
+            <property name="minimumSize">
+             <size>
+              <width>0</width>
+              <height>50</height>
+             </size>
+            </property>
+            <property name="styleSheet">
+             <string notr="true">background-color: rgba(41, 41, 41, 100);
+border-radius: 15px;
+
+</string>
+            </property>
+            <layout class="QHBoxLayout" name="horizontalLayout_2">
+             <property name="spacing">
+              <number>0</number>
+             </property>
+             <item>
+              <widget class="QLineEdit" name="lineEdit">
+               <property name="minimumSize">
+                <size>
+                 <width>50</width>
+                 <height>40</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>500</width>
+                 <height>16777215</height>
+                </size>
+               </property>
+               <property name="styleSheet">
+                <string notr="true">background-color:rgba(255,255,255,40);
+border:1px solid rgba(255,255,255,70);
+border-radius:19px;
+color:#ffffff;
+border-bottom-right-radius: 0px;
+border-top-right-radius: 0px;
+
+</string>
+               </property>
+               <property name="text">
+                <string/>
+               </property>
+               <property name="placeholderText">
+                <string>Search</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="pushButton">
+               <property name="minimumSize">
+                <size>
+                 <width>40</width>
+                 <height>41</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>40</width>
+                 <height>40</height>
+                </size>
+               </property>
+               <property name="styleSheet">
+                <string notr="true">QPushButton {
+	background-color:rgba(255,255,255,70);
+	border-radius:20px;
+	border-bottom-left-radius: 0px;
+	border-top-left-radius: 0px;
+}
+
+QPushButton:hover {
+    background-color: rgba(255,255,255,90);
+}
+
+QPushButton:pressed {
+    background-color: #bcbcbc;
+};
+
+</string>
+               </property>
+               <property name="text">
+                <string/>
+               </property>
+               <property name="icon">
+                <iconset resource="res-rc.qrc">
+                 <normaloff>:/icons/icons/search_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</normaloff>:/icons/icons/search_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</iconset>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <spacer name="horizontalSpacer">
+               <property name="orientation">
+                <enum>Qt::Orientation::Horizontal</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>40</width>
+                 <height>20</height>
+                </size>
+               </property>
+              </spacer>
+             </item>
+            </layout>
            </widget>
+          </item>
+          <item>
+           <spacer name="verticalSpacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Vertical</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>20</width>
+              <height>40</height>
+             </size>
+            </property>
+           </spacer>
           </item>
          </layout>
         </widget>
@@ -331,7 +484,7 @@ QFrame#player_bar {
       <property name="minimumSize">
        <size>
         <width>0</width>
-        <height>84</height>
+        <height>85</height>
        </size>
       </property>
       <property name="maximumSize">
@@ -340,39 +493,46 @@ QFrame#player_bar {
         <height>84</height>
        </size>
       </property>
+      <property name="styleSheet">
+       <string notr="true">
+
+QFrame#player_bar QPushButton {
+          /* цвет кнопок (поставь свой, например transparent или #2b2b2b) */
+    border: none;
+    border-radius: 20px;                /* для круглых кнопок 40x40 (убери или поменяй под свой размер) */
+}
+
+/* Подсветка при наведении мыши на любую кнопку в плеере */
+QFrame#player_bar QPushButton:hover {
+    background-color: #dcdcdc;          /* чуть темнее при наведении (если кнопки белые) */
+    /* или #3a3a3a, если кнопки темные/прозрачные */
+}
+
+/* При нажатии */
+QFrame#player_bar QPushButton:pressed {
+    background-color: #bcbcbc;
+};
+border-radius:0px;
+</string>
+      </property>
       <property name="frameShape">
        <enum>QFrame::Shape::StyledPanel</enum>
       </property>
       <property name="frameShadow">
        <enum>QFrame::Shadow::Raised</enum>
       </property>
-      <layout class="QHBoxLayout" name="layout_player_bar">
-       <property name="spacing">
-        <number>12</number>
-       </property>
-       <property name="leftMargin">
-        <number>20</number>
-       </property>
-       <property name="topMargin">
-        <number>8</number>
-       </property>
-       <property name="rightMargin">
-        <number>20</number>
-       </property>
-       <property name="bottomMargin">
-        <number>8</number>
-       </property>
-       <item>
-        <widget class="QWidget" name="left_panel" native="true">
+      <layout class="QGridLayout" name="gridLayout">
+       <item row="1" column="3" rowspan="3">
+        <widget class="QWidget" name="right_panel" native="true">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
            <horstretch>1</horstretch>
            <verstretch>0</verstretch>
           </sizepolicy>
          </property>
-         <layout class="QHBoxLayout" name="layout_left_panel">
+         <layout class="QHBoxLayout" name="layout_right_panel">
           <property name="spacing">
-           <number>12</number>
+           <number>0</number>
           </property>
           <property name="leftMargin">
            <number>0</number>
@@ -387,38 +547,10 @@ QFrame#player_bar {
            <number>0</number>
           </property>
           <item>
-           <widget class="QLabel" name="label_cover">
-            <property name="minimumSize">
-             <size>
-              <width>56</width>
-              <height>56</height>
-             </size>
-            </property>
-            <property name="maximumSize">
-             <size>
-              <width>56</width>
-              <height>56</height>
-             </size>
-            </property>
-            <property name="styleSheet">
-             <string notr="true">background-color: #2b2b2b; border-radius: 6px;</string>
-            </property>
-            <property name="text">
-             <string/>
-            </property>
-            <property name="scaledContents">
-             <bool>true</bool>
-            </property>
-            <property name="alignment">
-             <set>Qt::AlignmentFlag::AlignCenter</set>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QWidget" name="track_text_panel" native="true">
-            <layout class="QVBoxLayout" name="layout_track_text">
+           <widget class="QWidget" name="volume_queue_panel" native="true">
+            <layout class="QHBoxLayout" name="layout_volume_queue">
              <property name="spacing">
-              <number>2</number>
+              <number>8</number>
              </property>
              <property name="leftMargin">
               <number>0</number>
@@ -433,71 +565,91 @@ QFrame#player_bar {
               <number>0</number>
              </property>
              <item>
-              <spacer name="spacer_track_top">
+              <spacer name="horizontalSpacer_2">
                <property name="orientation">
-                <enum>Qt::Orientation::Vertical</enum>
+                <enum>Qt::Orientation::Horizontal</enum>
                </property>
                <property name="sizeHint" stdset="0">
                 <size>
-                 <width>20</width>
-                 <height>4</height>
+                 <width>40</width>
+                 <height>20</height>
                 </size>
                </property>
               </spacer>
              </item>
              <item>
-              <widget class="QLabel" name="label_title">
-               <property name="styleSheet">
-                <string notr="true">font-size: 14px; font-weight: bold;</string>
+              <widget class="QPushButton" name="btn_queue">
+               <property name="minimumSize">
+                <size>
+                 <width>40</width>
+                 <height>40</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>40</width>
+                 <height>40</height>
+                </size>
                </property>
                <property name="text">
-                <string>Название трека</string>
+                <string/>
+               </property>
+               <property name="icon">
+                <iconset resource="res-rc.qrc">
+                 <normaloff>:/icons/icons/queue_music_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</normaloff>:/icons/icons/queue_music_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</iconset>
+               </property>
+               <property name="iconSize">
+                <size>
+                 <width>24</width>
+                 <height>24</height>
+                </size>
                </property>
               </widget>
              </item>
              <item>
-              <widget class="QLabel" name="label_artist">
+              <widget class="QSlider" name="slider_volume">
+               <property name="maximumSize">
+                <size>
+                 <width>24</width>
+                 <height>64</height>
+                </size>
+               </property>
                <property name="styleSheet">
-                <string notr="true">font-size: 12px; color: #9e9e9e;</string>
+                <string notr="true">QSlider#slider_volume::groove:vertical {
+    width: 6px;
+    background: #3a3a3a;
+    border-radius: 3px;
+}
+
+QSlider#slider_volume::add-page:vertical {
+    background: #ffffff;
+    border-radius: 3px;
+}
+
+QSlider#slider_volume::handle:vertical {
+    background: #ffffff;
+    width: 14px;
+    height: 14px;
+    margin: 0 -4px;
+    border-radius: 7px;
+}
+
+QSlider#slider_volume::handle:vertical:hover {
+    background: #cccccc;
+}</string>
                </property>
-               <property name="text">
-                <string>Исполнитель</string>
-               </property>
-              </widget>
-             </item>
-             <item>
-              <spacer name="spacer_track_bottom">
                <property name="orientation">
                 <enum>Qt::Orientation::Vertical</enum>
                </property>
-               <property name="sizeHint" stdset="0">
-                <size>
-                 <width>20</width>
-                 <height>4</height>
-                </size>
-               </property>
-              </spacer>
+              </widget>
              </item>
             </layout>
            </widget>
           </item>
-          <item>
-           <spacer name="spacer_left">
-            <property name="orientation">
-             <enum>Qt::Orientation::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>40</width>
-              <height>20</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
          </layout>
         </widget>
        </item>
-       <item>
+       <item row="1" column="2" rowspan="3">
         <widget class="QWidget" name="center_panel" native="true">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
@@ -523,6 +675,23 @@ QFrame#player_bar {
           </property>
           <item>
            <widget class="QWidget" name="controls_left" native="true">
+            <property name="styleSheet">
+             <string notr="true">QPushButton {
+    background-color: #ffffff;
+    border: none;
+    border-radius: 20px;
+}
+
+QPushButton:hover {
+    background-color: #dcdcdc;
+}
+
+QPushButton:pressed {
+    background-color: #bcbcbc;
+}
+
+</string>
+            </property>
             <layout class="QHBoxLayout" name="layout_controls_left">
              <property name="spacing">
               <number>8</number>
@@ -553,6 +722,24 @@ QFrame#player_bar {
                  <height>40</height>
                 </size>
                </property>
+               <property name="styleSheet">
+                <string notr="true">QPushButton {
+    background-color:rgba(00,00,00,0);
+    border: none;
+    border-radius: 20px;
+}
+
+QPushButton:hover {
+    background-color: #dcdcdc;
+}
+
+QPushButton:pressed {
+    background-color: #bcbcbc;
+};
+
+background-color:rgba(31,31,31,0);
+border-radius:20px;</string>
+               </property>
                <property name="text">
                 <string/>
                </property>
@@ -582,6 +769,23 @@ QFrame#player_bar {
                  <height>40</height>
                 </size>
                </property>
+               <property name="styleSheet">
+                <string notr="true">QPushButton {
+    background-color:rgba(00,00,00,0);
+    border: none;
+    border-radius: 20px;
+}
+
+QPushButton:hover {
+    background-color: #dcdcdc;
+}
+
+QPushButton:pressed {
+    background-color: #bcbcbc;
+};
+background-color:rgba(00,00,00,0);
+border-radius:20px;</string>
+               </property>
                <property name="text">
                 <string/>
                </property>
@@ -602,6 +806,25 @@ QFrame#player_bar {
           </item>
           <item>
            <widget class="QWidget" name="controls_playback" native="true">
+            <property name="styleSheet">
+             <string notr="true">/* Обычное состояние кнопок внутри QWidget controls_piayback */
+QWidget#controls_playback QPushButton {
+    background-color: #ffffff;
+    border: none;
+    border-radius: 20px;
+}
+
+/* Подсветка при наведении мыши */
+QWidget#controls_playback QPushButton:hover {
+    background-color: #dcdcdc;
+}
+
+/* При нажатии */
+QWidget#controls_playback QPushButton:pressed {
+    background-color: #bcbcbc;
+}
+</string>
+            </property>
             <layout class="QHBoxLayout" name="layout_controls_playback">
              <property name="spacing">
               <number>12</number>
@@ -632,6 +855,25 @@ QFrame#player_bar {
                  <height>40</height>
                 </size>
                </property>
+               <property name="mouseTracking">
+                <bool>true</bool>
+               </property>
+               <property name="styleSheet">
+                <string notr="true">QPushButton {
+	background-color:#313131;
+	border-radius:20px;
+	border:1px solid rgba(255,255,255,30);
+}
+
+QPushButton:hover {
+    border-color: #dcdcdc;
+}
+
+QPushButton:pressed {
+    background-color: #bcbcbc;
+};
+</string>
+               </property>
                <property name="text">
                 <string/>
                </property>
@@ -649,6 +891,9 @@ QFrame#player_bar {
              </item>
              <item>
               <widget class="QPushButton" name="btn_play">
+               <property name="enabled">
+                <bool>true</bool>
+               </property>
                <property name="minimumSize">
                 <size>
                  <width>48</width>
@@ -660,6 +905,28 @@ QFrame#player_bar {
                  <width>48</width>
                  <height>48</height>
                 </size>
+               </property>
+               <property name="mouseTracking">
+                <bool>true</bool>
+               </property>
+               <property name="styleSheet">
+                <string notr="true">QPushButton {
+	background-color:#313131;
+	border-radius:20px;
+	border:1px solid rgba(255,255,255,30);
+}
+
+
+QPushButton:hover {
+    background-color: #454545;          
+    border: 2px solid #ffffff;          
+}
+
+
+QPushButton:pressed {
+    background-color: #1f1f1f;
+}
+</string>
                </property>
                <property name="text">
                 <string/>
@@ -689,6 +956,25 @@ QFrame#player_bar {
                  <width>40</width>
                  <height>40</height>
                 </size>
+               </property>
+               <property name="mouseTracking">
+                <bool>true</bool>
+               </property>
+               <property name="styleSheet">
+                <string notr="true">QPushButton {
+	background-color:#313131;
+	border-radius:20px;
+	border:1px solid rgba(255,255,255,30);
+}
+
+QPushButton:hover {
+    border-color: #dcdcdc;
+}
+
+QPushButton:pressed {
+    background-color: #bcbcbc;
+};
+</string>
                </property>
                <property name="text">
                 <string/>
@@ -790,17 +1076,17 @@ QFrame#player_bar {
          </layout>
         </widget>
        </item>
-       <item>
-        <widget class="QWidget" name="right_panel" native="true">
+       <item row="1" column="1" rowspan="3">
+        <widget class="QWidget" name="left_panel" native="true">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
            <horstretch>1</horstretch>
            <verstretch>0</verstretch>
           </sizepolicy>
          </property>
-         <layout class="QHBoxLayout" name="layout_right_panel">
+         <layout class="QHBoxLayout" name="layout_left_panel">
           <property name="spacing">
-           <number>0</number>
+           <number>12</number>
           </property>
           <property name="leftMargin">
            <number>0</number>
@@ -815,23 +1101,38 @@ QFrame#player_bar {
            <number>0</number>
           </property>
           <item>
-           <spacer name="spacer_right">
-            <property name="orientation">
-             <enum>Qt::Orientation::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
+           <widget class="QLabel" name="label_cover">
+            <property name="minimumSize">
              <size>
-              <width>40</width>
-              <height>20</height>
+              <width>56</width>
+              <height>56</height>
              </size>
             </property>
-           </spacer>
+            <property name="maximumSize">
+             <size>
+              <width>56</width>
+              <height>56</height>
+             </size>
+            </property>
+            <property name="styleSheet">
+             <string notr="true">background-color: #2b2b2b; border-radius: 6px;</string>
+            </property>
+            <property name="text">
+             <string/>
+            </property>
+            <property name="scaledContents">
+             <bool>true</bool>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignmentFlag::AlignCenter</set>
+            </property>
+           </widget>
           </item>
           <item>
-           <widget class="QWidget" name="volume_queue_panel" native="true">
-            <layout class="QHBoxLayout" name="layout_volume_queue">
+           <widget class="QWidget" name="track_text_panel" native="true">
+            <layout class="QVBoxLayout" name="layout_track_text">
              <property name="spacing">
-              <number>8</number>
+              <number>2</number>
              </property>
              <property name="leftMargin">
               <number>0</number>
@@ -846,51 +1147,128 @@ QFrame#player_bar {
               <number>0</number>
              </property>
              <item>
-              <widget class="QPushButton" name="btn_queue">
-               <property name="minimumSize">
+              <spacer name="spacer_track_top">
+               <property name="orientation">
+                <enum>Qt::Orientation::Vertical</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
                 <size>
-                 <width>40</width>
-                 <height>40</height>
+                 <width>20</width>
+                 <height>4</height>
                 </size>
                </property>
-               <property name="maximumSize">
-                <size>
-                 <width>40</width>
-                 <height>40</height>
-                </size>
+              </spacer>
+             </item>
+             <item>
+              <widget class="QLabel" name="label_title">
+               <property name="styleSheet">
+                <string notr="true">font-size: 14px; 
+font-weight: bold;
+color:#ffffff</string>
                </property>
                <property name="text">
-                <string/>
-               </property>
-               <property name="icon">
-                <iconset resource="res-rc.qrc">
-                 <normaloff>:/icons/icons/queue_music_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</normaloff>:/icons/icons/queue_music_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg</iconset>
-               </property>
-               <property name="iconSize">
-                <size>
-                 <width>24</width>
-                 <height>24</height>
-                </size>
+                <string>Название трека</string>
                </property>
               </widget>
              </item>
              <item>
-              <widget class="QSlider" name="slider_volume">
-               <property name="maximumSize">
-                <size>
-                 <width>24</width>
-                 <height>64</height>
-                </size>
+              <widget class="QLabel" name="label_artist">
+               <property name="styleSheet">
+                <string notr="true">font-size: 12px; color: #9e9e9e;</string>
                </property>
+               <property name="text">
+                <string>Исполнитель</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <spacer name="spacer_track_bottom">
                <property name="orientation">
                 <enum>Qt::Orientation::Vertical</enum>
                </property>
-              </widget>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>20</width>
+                 <height>4</height>
+                </size>
+               </property>
+              </spacer>
              </item>
             </layout>
            </widget>
           </item>
+          <item>
+           <spacer name="spacer_left">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>40</width>
+              <height>20</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
          </layout>
+        </widget>
+       </item>
+       <item row="0" column="1" colspan="3">
+        <widget class="QSlider" name="horizontalSliderProgress">
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>4</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>16777215</width>
+           <height>6</height>
+          </size>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">/* 1. Ультратонкая дорожка в покое (всего 2px) */
+QSlider#horizontalSliderProgress::groove:horizontal {
+    height: 2px;
+    background: rgba(255, 255, 255, 35);
+    border-radius: 1px;
+}
+
+/* При наведении мыши дорожка чуть утолщается для удобного клика */
+QSlider#horizontalSliderProgress::groove:horizontal:hover {
+    height: 4px;
+    border-radius: 2px;
+}
+
+/* 2. Заполненная часть слева (прогресс трека) */
+QSlider#horizontalSliderProgress::sub-page:horizontal {
+    background: #ffffff;
+    border-radius: 1px;
+}
+
+/* 3. Микро-бегунок (точка 6x6px) */
+QSlider#horizontalSliderProgress::handle:horizontal {
+    background: #ffffff;
+    width: 6px;
+    height: 6px;
+    margin: -2px 0;               /* центрирует точку 6px на линии 2px */
+    border-radius: 3px;
+}
+
+/* При наведении бегунок увеличивается до 10px, чтобы легко ухватиться */
+QSlider#horizontalSliderProgress::handle:horizontal:hover {
+    background: #ffffff;
+    width: 10px;
+    height: 10px;
+    margin: -3px 0;               /* центрирует кружок 10px на линии 4px */
+    border-radius: 5px;
+}
+</string>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Orientation::Horizontal</enum>
+         </property>
         </widget>
        </item>
       </layout>
