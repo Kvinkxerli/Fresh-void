@@ -1,0 +1,1 @@
+pg_dump -U postgres -h localhost -p 5432 -F c -Z 9 -f C:/fresh-void_db/fresh-void.dump fresh_void

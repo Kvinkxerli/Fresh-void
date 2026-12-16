@@ -1,0 +1,22 @@
+{
+    "resolution": {
+        "w": 1920,
+        "h": 1017
+    },
+    "Login_info": {
+        "username": "none",
+        "password": "none",
+        "mail": "none"
+    },
+    "player": {
+        "volume": 100,
+        "shuffle": false,
+        "repeat": false,
+        "likes": [],
+        "dislikes": [],
+        "track": 0
+    },
+    "sidebar": {
+        "collapsed": false
+    }
+}
