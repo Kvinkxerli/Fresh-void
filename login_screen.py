@@ -25,6 +25,37 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+import json
+
+def upload_userinfo():
+    global settings_var
+    try:
+        with open("settings.json", "r", encoding="utf-8") as f:
+            loaded=json.load(f)
+        settings_var["Login_info"].update(loaded.get("Login_info",{}))
+    except (FileNotFoundError, json.JSONDecodeError, OSError) as e:
+        print(f"Не удалось загрузить настройки: {e}")
+
+def load_userinfo(self):
+    info = settings_var["Login_info"]
+    if info["username"] == "none" or info["password"] == "none" or info["mail"] == "none":
+        return
+    print("avava")
+    login_register_def(self, info["username"], info["password"], info["mail"])
+
+settings_var = {
+    "resolution": {
+        "w":0,
+        "h":0,
+    },
+    "Login_info": {
+        "username": "none",
+        "password": "none",
+        "mail": "none",
+    }
+}
+
+upload_userinfo()
 
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
@@ -142,7 +173,6 @@ class Ui_MainWindow(object):
             )
             line_edit.setStyleSheet(line_edit_style)
 
-            # Без лишних stretch-коэффициентов
             self.verticalLayout_2.addWidget(line_edit)
 
         self.lineEdit = QLineEdit(self.Frame)
@@ -255,94 +285,110 @@ class Ui_MainWindow(object):
             )
         )
 
-def Save_session(user,user_password,user_email):
-    with open("settings.txt", "a", encoding="utf-8") as f:
-        f.write(f"\n{user},{user_password},{user_email}")
+
+def login_register_def(self,username,password,mail):
+    if not username or not password:
+        self.ui.ErrorMessage.setText('Заполните все данные')
+        self.timer.start(5000)
+        return
+
+    user = zapros_to_bd("SELECT username FROM users WHERE username=%s", (username,), True)
+    user_email = zapros_to_bd("SELECT mail FROM users WHERE username=%s", (username,), True)
+    user_password = zapros_to_bd("SELECT password FROM users WHERE username=%s", (username,), True)
+
+    # 1. Ошибка БД — проверяем первой и отдельно
+    if None in (user, user_email, user_password):
+        self.ui.ErrorMessage.setText("Ошибка базы данных, попробуйте позже")
+        self.timer.start(5000)
+        return
+
+    if not user:
+        # --- РЕГИСТРАЦИЯ ---
+        res_correct_mail = check_email(mail)
+        if not res_correct_mail["valid"]:
+            self.ui.ErrorMessage.setText("Не валидная почта")
+            self.timer.start(5000)
+            return
+
+        if user_email:
+            self.ui.ErrorMessage.setText("Этот email уже используется другим пользователем")
+            self.timer.start(5000)
+            return
+
+        result = zapros_to_bd('INSERT INTO users (username,mail,password,status) VALUES (%s,%s,%s,%s)',
+                              (username, mail, password, "user"), False)
+        if result is None:
+            self.ui.ErrorMessage.setText("Ошибка базы данных, попробуйте позже")
+            self.timer.start(5000)
+            return
+
+        print(f"Пользователь {username} успешно зарегистрирован и выполнен вход")
+        self.login_successful.emit(username)
+
+    else:
+        # --- ВХОД ---
+        if user_password[0][0] == password and user_email[0][0] == mail and user[0][0] == username:
+            print(f"Успешный вход {username}")
+
+            settings_var["Login_info"]["username"] = username
+            settings_var["Login_info"]["password"] = password
+            settings_var["Login_info"]["mail"] = mail
+
+            with open("settings.json", "w", encoding="utf-8") as f:
+                json.dump(settings_var, f, ensure_ascii=False, indent=4)
+
+            self.login_successful.emit(username)
+        else:
+            self.ui.ErrorMessage.setText("Неверный логин, пароль или почта")
+            self.timer.start(5000)
 
 class LoginWindow(QMainWindow):
     login_successful = Signal(str)
+
     def __init__(self):
         super().__init__()
-
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
-        self.ui.lineEdit_2.setEchoMode(QLineEdit.EchoMode.Password)
+        self.ui.lineEdit_2.setEchoMode(QLineEdit.EchoMode.Password) #заменяет пароль на звездочки в строке
         self.ui.pushButton.clicked.connect(self._on_submit)
         self.load_resolution()
 
         self.timer=QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(lambda: self.ui.ErrorMessage.setText(""))
+        if settings_var["Login_info"]["username"]=='none' or settings_var["Login_info"]["password"]=='none' or settings_var["Login_info"]["mail"]=='none':
+            pass
+        else:
+            self.timer.singleShot(0,lambda: load_userinfo(self))
 
     def _on_submit(self):
         username = self.ui.lineEdit.text().strip()
         password = self.ui.lineEdit_2.text().strip()
         mail = self.ui.lineEdit_3.text().strip()
+        login_register_def(self,username,password,mail)
 
-        if not username or not password:
-            self.ui.ErrorMessage.setText('Заполните все данные')
-            self.timer.start(5000)
-            return
-
-        user=zapros_to_bd("SELECT username FROM users WHERE username=%s",(username,),True)
-        user_email=zapros_to_bd("SELECT mail FROM users WHERE username=%s",(username,),True)
-        user_password=zapros_to_bd("SELECT password FROM users WHERE username=%s",(username,),True)
-
-        # 1. Ошибка БД — проверяем первой и отдельно
-        if None in (user, user_email, user_password):
-            self.ui.ErrorMessage.setText("Ошибка базы данных, попробуйте позже")
-            self.timer.start(5000)
-            return
-
-        if not user:
-            # --- РЕГИСТРАЦИЯ ---
-            res_correct_mail = check_email(mail)
-            if not res_correct_mail["valid"]:
-                self.ui.ErrorMessage.setText("Не валидная почта")
-                self.timer.start(5000)
-                return
-
-            if user_email:
-                self.ui.ErrorMessage.setText("Этот email уже используется другим пользователем")
-                self.timer.start(5000)
-                return
-
-            result=zapros_to_bd('INSERT INTO users (username,mail,password,status) VALUES (%s,%s,%s,%s)',(username,mail,password,"user"),False)
-            if result is None:
-                self.ui.ErrorMessage.setText("Ошибка базы данных, попробуйте позже")
-                self.timer.start(5000)
-                return
-
-            print(f"Пользователь {username} успешно зарегистрирован и выполнен вход")
-            self.login_successful.emit(username)
-
-        else:
-            # --- ВХОД ---
-            if user_password[0][0] == password and user_email[0][0] == mail and user[0][0]== username:
-                print(f"Успешный вход {username}")
-                Save_session(user,user_password,user_email)
-                self.login_successful.emit(username)
-            else:
-                self.ui.ErrorMessage.setText("Неверный логин, пароль или почта")
-                self.timer.start(5000)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         w = event.size().width()
         h = event.size().height()
         print(f"Окно изменилось: {w}x{h}")
-        with open("settings.txt", "a", encoding="utf-8") as f:
-            f.write(f"{w},{h}")
+        settings_var["resolution"]['w'] = w
+        settings_var["resolution"]['h'] = h
+        with open("settings.json", "w", encoding="utf-8") as f:
+            json.dump(settings_var, f, ensure_ascii=False, indent=4)
+
 
     def load_resolution(self):
-        if os.path.exists("settings.txt"):
-            try:
-                with open("settings.txt", "r", encoding="utf-8") as f:
-                    w, h = map(int, f.read().strip().split(","))
-                self.resize(w, h)
-            except ValueError:
-                pass
-
+        try:
+            with open("settings.json", "r", encoding="utf-8") as f:
+                # w, h = map(int, f.read().strip().split(","))
+                settings=json.load(f)
+                w = settings["resolution"]['w']
+                h = settings["resolution"]['h']
+            self.resize(w, h)
+        except ValueError:
+            pass
 
 def check_email(mail): #Проверка почты на валидность
     try:
