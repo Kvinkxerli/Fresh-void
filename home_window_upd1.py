@@ -1,19 +1,14 @@
 # -*- coding: utf-8 -*-
-"""
-Fresh Void — Главное окно + Интеграция с AudioPlayer + Система плейлистов из БД + Shuffle
-"""
 
 import json
 import os
+import random
+import shutil
 import sys
-import random  # <-- для shuffle
 
 import psycopg2
-from psycopg2 import Error, connect
-from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
-
 from PySide6.QtMultimedia import QMediaPlayer
-from player import AudioPlayer  # Твой класс плеера
+from player import AudioPlayer
 
 from PySide6.QtCore import (
     QCoreApplication, QEvent, QMetaObject, QPointF, QRectF, QSize, Qt, QTimer, Signal,
@@ -25,10 +20,10 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-    QMainWindow, QPushButton, QSizePolicy, QSlider, QSpacerItem,
+    QMainWindow, QPushButton, QSizePolicy, QSlider,
     QStackedWidget, QVBoxLayout, QWidget, QListWidget, QListWidgetItem,
     QListView, QAbstractItemView, QScrollArea, QGraphicsOpacityEffect,
-    QMenu, QDialog, QDialogButtonBox, QMessageBox, QInputDialog,
+    QMenu, QInputDialog, QMessageBox, QFileDialog, QTextEdit,
 )
 
 try:
@@ -39,6 +34,9 @@ except ImportError:
 QWIDGETSIZE_MAX = 16777215
 MUSIC_DIR = "music"
 COVERS_DIR = "covers"
+LIKES_PLAYLIST = "likes"
+os.makedirs(MUSIC_DIR, exist_ok=True)
+os.makedirs(COVERS_DIR, exist_ok=True)
 
 
 # ===========================================================================
@@ -90,6 +88,7 @@ def render_cover(h1, h2, initials, size=320):
 
 _DEFAULT_COVER = None
 
+
 def default_cover():
     global _DEFAULT_COVER
     if _DEFAULT_COVER is None:
@@ -98,7 +97,6 @@ def default_cover():
 
 
 def rounded_pixmap(pm, radius):
-    """Скругляет углы у любой обложки (для большого окна трека)."""
     if pm.isNull():
         return pm
     out = QPixmap(pm.size())
@@ -113,7 +111,6 @@ def rounded_pixmap(pm, radius):
     return out
 
 
-# Цвета для генерации обложек по умолчанию
 COVER_COLORS = [
     ("#ff5500", "#ff2e88"), ("#2e6bff", "#00c2a8"), ("#7a3cff", "#2e6bff"),
     ("#00c2a8", "#1db954"), ("#ff3b30", "#7a3cff"), ("#ffb300", "#ff5500"),
@@ -122,7 +119,7 @@ COVER_COLORS = [
 
 
 # ===========================================================================
-#  ЧАСТЬ 1. UI — Вёрстка и стили
+#  СТИЛИ
 # ===========================================================================
 MAIN_STYLE = """
 QMainWindow, QWidget#centralwidget { background-color: #0b0b0e; color: #ffffff; }
@@ -132,34 +129,47 @@ QPushButton#btn_toggle_sidebar {
     border: 1px solid #2b2b34; border-radius: 8px;
     background-color: #1a1a20; color: #c8c8d0; font-size: 14px; font-weight: bold;
 }
-QPushButton#btn_toggle_sidebar:hover { background-color: #25252e; color: #ffffff; border-color: #ff5500; }
+QPushButton#btn_toggle_sidebar:hover { background-color: #25252e; color: #ffffff; border-color: rgb(67, 203, 203); }
 QPushButton[nav="true"] {
-    text-align: left; padding: 10px 14px; border: none; border-left: 3px solid transparent;
+    text-align: left; padding: 10px 14px; border: none; border-left: 4px solid transparent;
     border-radius: 8px; background-color: transparent; color: #a8a8b3; font-size: 14px;
 }
 QPushButton[nav="true"]:hover { background-color: #1c1c22; color: #ffffff; }
 QPushButton[nav="true"]:checked {
-    background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:0,
-        stop:0 rgba(255, 85, 0, 45), stop:1 rgba(29, 185, 84, 18));
-    border-left: 3px solid #ff5500; color: #ffffff; font-weight: bold;
+    background-color: qlineargradient(spread:pad, x1:0, y1:0.494273, x2:1, y2:0.505818,
+        stop:0 rgba(0, 108, 138, 159), stop:0.497076 rgba(4, 58, 161, 176), stop:1 rgba(35, 35, 43, 191));
+    border-left: 4px solid rgb(67, 203, 203); color: #ffffff; font-weight: bold;
 }
 QPushButton[nav="true"][collapsed="true"] { text-align: center; padding: 10px 0px; }
 QFrame#content_area { background-color: #141419; border: 1px solid #202027; border-radius: 14px; }
 QFrame#player_bar { background-color: #16161b; border-top: 1px solid #26262e; }
-QLineEdit#lineEdit:focus { border-color: rgba(255,85,0,150); }
+QLineEdit#lineEdit:focus { border-color: rgba(67, 203, 203, 150); }
 QLabel#label_home_header { font-size: 16px; font-weight: bold; color: #ffffff; background: transparent; }
 QPushButton#btn_filter_likes {
     background-color: rgba(255,255,255,10); border: 1px solid rgba(255,255,255,22);
     border-radius: 15px; padding: 6px 14px; color: #c8c8d0; font-size: 12px;
 }
-QPushButton#btn_filter_likes:hover { border-color: #ff5500; color: #ffffff; }
-QPushButton#btn_filter_likes:checked { background-color: rgba(255,85,0,40); border-color: #ff5500; color: #ffffff; font-weight: bold; }
+QPushButton#btn_filter_likes:hover { border-color: rgb(67, 203, 203); color: #ffffff; }
+QPushButton#btn_filter_likes:pressed {
+    background-color: qlineargradient(spread:pad, x1:0, y1:0.494273, x2:1, y2:0.505818,
+        stop:0 rgba(0, 108, 138, 159), stop:0.497076 rgba(4, 58, 161, 176), stop:1 rgba(35, 35, 43, 191));
+    border-color: rgb(67, 203, 203); color: #ffffff;
+}
 QScrollBar:vertical { background: #101014; width: 10px; border-radius: 5px; margin: 2px; }
 QScrollBar::handle:vertical { background: #2e2e38; border-radius: 5px; min-height: 30px; }
-QScrollBar::handle:vertical:hover { background: #ff5500; }
+QScrollBar::handle:vertical:hover { background: rgb(67, 203, 203); }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
-QToolTip { background-color: #1c1c22; color: #ffffff; border: 1px solid #ff5500; padding: 4px 6px; }
+QToolTip { background-color: #1c1c22; color: #ffffff; border: 1px solid rgb(67, 203, 203); padding: 4px 6px; }
+QMenu { background-color: #1c1c22; color: #e3e3e3; border: 1px solid #2b2b34; padding: 4px; }
+QMenu::item { padding: 6px 18px; border-radius: 6px; }
+QMenu::item:selected {
+    background-color: qlineargradient(spread:pad, x1:0, y1:0.494273, x2:1, y2:0.505818,
+        stop:0 rgba(0, 108, 138, 159), stop:0.497076 rgba(4, 58, 161, 176), stop:1 rgba(35, 35, 43, 191));
+    color: #ffffff;
+}
+QMenu::item:disabled { color: #6a6a75; }
+QMenu::separator { height: 1px; background: #2b2b34; margin: 4px 8px; }
 """
 
 LIST_STYLE = """
@@ -169,10 +179,12 @@ QListWidget#listWidget::item {
     border-radius: 12px; color: #c9c9d2; padding: 6px;
 }
 QListWidget#listWidget::item:hover {
-    background-color: rgba(255,255,255,13); border-color: rgba(255,85,0,140); color: #ffffff;
+    background-color: rgba(255,255,255,13); border-color: rgba(67, 203, 203, 140); color: #ffffff;
 }
 QListWidget#listWidget::item:selected {
-    background-color: rgba(255,85,0,30); border: 1px solid #ff5500; color: #ffffff;
+    background-color: qlineargradient(spread:pad, x1:0, y1:0.494273, x2:1, y2:0.505818,
+        stop:0 rgba(0, 108, 138, 159), stop:0.497076 rgba(4, 58, 161, 176), stop:1 rgba(35, 35, 43, 191));
+    border: 1px solid rgb(67, 203, 203); color: #ffffff;
 }
 """
 
@@ -180,14 +192,20 @@ PLAYER_BAR_STYLE = """
 QFrame#player_bar QPushButton { border: none; border-radius: 20px; }
 QFrame#player_bar QPushButton:hover { background-color: rgba(255,255,255,26); }
 QFrame#player_bar QPushButton:pressed { background-color: rgba(255,255,255,45); }
-QFrame#player_bar QPushButton[active="true"] { background-color: rgba(255,85,0,70); }
+QFrame#player_bar QPushButton[active="true"] {
+    background-color: qlineargradient(spread:pad, x1:0, y1:0.494273, x2:1, y2:0.505818,
+        stop:0 rgba(0, 108, 138, 159), stop:0.497076 rgba(4, 58, 161, 176), stop:1 rgba(35, 35, 43, 191));
+}
 """
 
 GHOST_BTN_STYLE = """
 QPushButton { background-color: rgba(0,0,0,0); border: none; border-radius: 20px; }
 QPushButton:hover { background-color: rgba(255,255,255,26); }
 QPushButton:pressed { background-color: rgba(255,255,255,45); }
-QPushButton[active="true"] { background-color: rgba(255,85,0,70); }
+QPushButton[active="true"] {
+    background-color: qlineargradient(spread:pad, x1:0, y1:0.494273, x2:1, y2:0.505818,
+        stop:0 rgba(0, 108, 138, 159), stop:0.497076 rgba(4, 58, 161, 176), stop:1 rgba(35, 35, 43, 191));
+}
 """
 
 ROUND_BTN_STYLE = """
@@ -242,7 +260,35 @@ QPushButton:pressed { background-color: #313131; }
 PAGE_STYLE = "color: #9e9e9e; font-size: 16px; background: transparent; border: none;"
 TIME_STYLE = "color: #9e9e9e; font-size: 11px; background: transparent; border: none;"
 
-# --- Now Playing: полное окно трека (единый стиль с баром, без оранжевых акцентов) ---
+ADMIN_FORM_STYLE = """
+QLabel#admin_label { color: #c8c8d0; font-size: 13px; }
+QLineEdit#admin_input {
+    background-color: rgba(255,255,255,8); border: 1px solid rgba(255,255,255,22);
+    border-radius: 8px; padding: 8px 12px; color: #ffffff; font-size: 13px;
+}
+QLineEdit#admin_input:focus { border-color: rgb(67, 203, 203); }
+QTextEdit#admin_text {
+    background-color: rgba(255,255,255,8); border: 1px solid rgba(255,255,255,22);
+    border-radius: 8px; padding: 8px; color: #ffffff; font-size: 13px;
+}
+QTextEdit#admin_text:focus { border-color: rgb(67, 203, 203); }
+QPushButton#admin_file_btn {
+    background-color: rgba(255,255,255,10); border: 1px solid rgba(255,255,255,22);
+    border-radius: 8px; padding: 8px 14px; color: #c8c8d0; font-size: 13px;
+}
+QPushButton#admin_file_btn:hover { border-color: rgb(67, 203, 203); color: #ffffff; }
+QLabel#admin_file_name { color: #7a7a85; font-size: 12px; padding: 4px 8px; }
+QPushButton#admin_submit {
+    background-color: qlineargradient(spread:pad, x1:0, y1:0.494273, x2:1, y2:0.505818,
+        stop:0 rgba(0, 108, 138, 159), stop:0.497076 rgba(4, 58, 161, 176), stop:1 rgba(35, 35, 43, 191));
+    border: 1px solid rgb(67, 203, 203); border-radius: 10px;
+    padding: 10px 24px; color: #ffffff; font-size: 14px; font-weight: bold;
+}
+QPushButton#admin_submit:hover { background-color: rgba(67, 203, 203, 40); }
+QPushButton#admin_submit:pressed { background-color: rgba(67, 203, 203, 80); }
+QPushButton#admin_submit:disabled { color: #6a6a75; border-color: #2b2b34; }
+"""
+
 NP_STYLE = """
 QFrame#np_overlay {
     background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:0, y2:1,
@@ -345,20 +391,6 @@ class Ui_MainWindow(object):
         lsh.addWidget(self.btn_toggle_sidebar)
         self.layout_sidebar.addWidget(self.sidebar_header)
 
-        self.btn_nav_home = QPushButton(self.sidebar)
-        self.btn_nav_home.setObjectName("btn_nav_home")
-        self.btn_nav_home.setCheckable(True); self.btn_nav_home.setChecked(True)
-        self.btn_nav_home.setAutoExclusive(True); self.btn_nav_home.setProperty("nav", True)
-        self.layout_sidebar.addWidget(self.btn_nav_home)
-
-        # === КНОПКА: ПЛЕЙЛИСТЫ ===
-        self.btn_nav_playlists = QPushButton(self.sidebar)
-        self.btn_nav_playlists.setObjectName("btn_nav_playlists")
-        self.btn_nav_playlists.setCheckable(True)
-        self.btn_nav_playlists.setAutoExclusive(True)
-        self.btn_nav_playlists.setProperty("nav", True)
-        self.layout_sidebar.addWidget(self.btn_nav_playlists)
-
         self.frameSearch = QFrame(self.sidebar)
         self.frameSearch.setObjectName("frameSearch")
         self.frameSearch.setFixedHeight(50)
@@ -380,13 +412,20 @@ class Ui_MainWindow(object):
         self.pushButton.setIconSize(QSize(20, 20))
         hl.addWidget(self.pushButton, 0)
         self.layout_sidebar.addWidget(self.frameSearch)
-        self.layout_sidebar.addStretch()
 
-        self.btn_about = QPushButton(self.sidebar)
-        self.btn_about.setObjectName("btn_about")
-        self.btn_about.setCheckable(True); self.btn_about.setAutoExclusive(True)
-        self.btn_about.setProperty("nav", True)
-        self.layout_sidebar.addWidget(self.btn_about)
+        self.btn_nav_home = QPushButton(self.sidebar)
+        self.btn_nav_home.setObjectName("btn_nav_home")
+        self.btn_nav_home.setCheckable(True); self.btn_nav_home.setChecked(True)
+        self.btn_nav_home.setAutoExclusive(True); self.btn_nav_home.setProperty("nav", True)
+        self.layout_sidebar.addWidget(self.btn_nav_home)
+
+        self.btn_nav_playlists = QPushButton(self.sidebar)
+        self.btn_nav_playlists.setObjectName("btn_nav_playlists")
+        self.btn_nav_playlists.setCheckable(True); self.btn_nav_playlists.setAutoExclusive(True)
+        self.btn_nav_playlists.setProperty("nav", True)
+        self.layout_sidebar.addWidget(self.btn_nav_playlists)
+
+        self.layout_sidebar.addStretch()
 
         self.btn_account = QPushButton(self.sidebar)
         self.btn_account.setObjectName("btn_account")
@@ -394,6 +433,20 @@ class Ui_MainWindow(object):
         self.btn_account.setProperty("nav", True)
         self.layout_sidebar.addWidget(self.btn_account)
         self.layout_body.addWidget(self.sidebar, 0)
+
+        self.btn_nav_admin = QPushButton(self.sidebar)
+        self.btn_nav_admin.setObjectName("btn_nav_admin")
+        self.btn_nav_admin.setCheckable(True); self.btn_nav_admin.setAutoExclusive(True)
+        self.btn_nav_admin.setProperty("nav", True)
+        self.btn_nav_admin.setVisible(False)
+        self.layout_sidebar.addWidget(self.btn_nav_admin)
+
+        self.btn_about = QPushButton(self.sidebar)
+        self.btn_about.setObjectName("btn_about")
+        self.btn_about.setCheckable(True)
+        self.btn_about.setAutoExclusive(True)
+        self.btn_about.setProperty("nav", True)
+        self.layout_sidebar.addWidget(self.btn_about)
 
         # --- content ---
         self.content_area = QFrame(self.body_container)
@@ -415,11 +468,6 @@ class Ui_MainWindow(object):
         hdr = QHBoxLayout()
         self.label_home_header = QLabel(); self.label_home_header.setObjectName("label_home_header")
         hdr.addWidget(self.label_home_header); hdr.addStretch()
-        self.btn_filter_likes = QPushButton("♥ Избранное · 0")
-        self.btn_filter_likes.setObjectName("btn_filter_likes")
-        self.btn_filter_likes.setCheckable(True)
-        self.btn_filter_likes.setCursor(Qt.CursorShape.PointingHandCursor)
-        hdr.addWidget(self.btn_filter_likes)
         self.layout_home.addLayout(hdr)
 
         self.listWidget = QListWidget(self.page_home)
@@ -442,52 +490,48 @@ class Ui_MainWindow(object):
         self.layout_home.addWidget(self.listWidget)
         self.stacked_pages.addWidget(self.page_home)
 
-        # === СТРАНИЦА: СПИСОК ПЛЕЙЛИСТОВ ===
+        # Playlists
         self.page_playlists = QWidget()
         self.layout_playlists = QVBoxLayout(self.page_playlists)
-        self.layout_playlists.setContentsMargins(16, 14, 16, 10)
-        self.layout_playlists.setSpacing(10)
-
-        pl_hdr = QHBoxLayout()
+        self.layout_playlists.setContentsMargins(16, 14, 16, 10); self.layout_playlists.setSpacing(10)
+        hdr_pl = QHBoxLayout()
         self.label_playlists_header = QLabel("Мои плейлисты")
         self.label_playlists_header.setObjectName("label_home_header")
-        pl_hdr.addWidget(self.label_playlists_header)
-        pl_hdr.addStretch()
-        self.btn_create_playlist = QPushButton("+ Создать")
+        hdr_pl.addWidget(self.label_playlists_header); hdr_pl.addStretch()
+        self.btn_create_playlist = QPushButton("＋ Новый плейлист")
         self.btn_create_playlist.setObjectName("btn_filter_likes")
         self.btn_create_playlist.setCursor(Qt.CursorShape.PointingHandCursor)
-        pl_hdr.addWidget(self.btn_create_playlist)
-        self.layout_playlists.addLayout(pl_hdr)
+        hdr_pl.addWidget(self.btn_create_playlist)
+        self.layout_playlists.addLayout(hdr_pl)
 
         self.listPlaylists = QListWidget(self.page_playlists)
         self.listPlaylists.setObjectName("listWidget")
         self.listPlaylists.setStyleSheet(LIST_STYLE)
         self.listPlaylists.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        self.listPlaylists.setSpacing(12)
+        self.listPlaylists.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.listPlaylists.setSpacing(8)
         self.layout_playlists.addWidget(self.listPlaylists)
         self.stacked_pages.addWidget(self.page_playlists)
 
-        # === СТРАНИЦА: ПРОСМОТР КОНКРЕТНОГО ПЛЕЙЛИСТА ===
+        # Playlist detail
         self.page_playlist_detail = QWidget()
         self.layout_pl_detail = QVBoxLayout(self.page_playlist_detail)
-        self.layout_pl_detail.setContentsMargins(16, 14, 16, 10)
-        self.layout_pl_detail.setSpacing(10)
-
-        pl_det_hdr = QHBoxLayout()
+        self.layout_pl_detail.setContentsMargins(16, 14, 16, 10); self.layout_pl_detail.setSpacing(10)
+        hdr_pd = QHBoxLayout()
         self.btn_back_to_playlists = QPushButton("← Назад")
         self.btn_back_to_playlists.setObjectName("btn_filter_likes")
         self.btn_back_to_playlists.setCursor(Qt.CursorShape.PointingHandCursor)
-        pl_det_hdr.addWidget(self.btn_back_to_playlists)
-        self.label_pl_detail_title = QLabel("Название плейлиста")
+        hdr_pd.addWidget(self.btn_back_to_playlists)
+        self.label_pl_detail_title = QLabel("Плейлист")
         self.label_pl_detail_title.setObjectName("label_home_header")
-        pl_det_hdr.addWidget(self.label_pl_detail_title)
-        pl_det_hdr.addStretch()
-        self.layout_pl_detail.addLayout(pl_det_hdr)
+        hdr_pd.addWidget(self.label_pl_detail_title); hdr_pd.addStretch()
+        self.layout_pl_detail.addLayout(hdr_pd)
 
         self.listPlaylistTracks = QListWidget(self.page_playlist_detail)
         self.listPlaylistTracks.setObjectName("listWidget")
         self.listPlaylistTracks.setStyleSheet(LIST_STYLE)
         self.listPlaylistTracks.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.listPlaylistTracks.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.listPlaylistTracks.setSpacing(16)
         self.listPlaylistTracks.setViewMode(QListView.ViewMode.IconMode)
         self.listPlaylistTracks.setUniformItemSizes(True)
@@ -503,28 +547,100 @@ class Ui_MainWindow(object):
         self.layout_pl_detail.addWidget(self.listPlaylistTracks)
         self.stacked_pages.addWidget(self.page_playlist_detail)
 
+        # Админ-панель
+        self.page_admin = QWidget()
+        la = QVBoxLayout(self.page_admin)
+        la.setContentsMargins(24, 20, 24, 20); la.setSpacing(16)
+        la.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
+
+        admin_title = QLabel("Админ-панель")
+        admin_title.setStyleSheet("font-size:18px; font-weight:bold; color:#ffffff;")
+        admin_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        la.addWidget(admin_title)
+
+        form_widget = QWidget()
+        form_widget.setMaximumWidth(640)
+        form_widget.setStyleSheet(ADMIN_FORM_STYLE)
+        form = QVBoxLayout(form_widget)
+        form.setSpacing(12)
+
+        self.admin_title = QLineEdit(); self.admin_title.setObjectName("admin_input")
+        self.admin_title.setPlaceholderText("Название трека")
+        self.admin_artist = QLineEdit(); self.admin_artist.setObjectName("admin_input")
+        self.admin_artist.setPlaceholderText("Исполнитель (username из БД)")
+        self.admin_genre = QLineEdit(); self.admin_genre.setObjectName("admin_input")
+        self.admin_genre.setPlaceholderText("Жанр (необязательно)")
+
+        audio_row = QHBoxLayout(); audio_row.setSpacing(8)
+        self.btn_admin_audio = QPushButton("Выбрать аудио файл")
+        self.btn_admin_audio.setObjectName("admin_file_btn")
+        self.btn_admin_audio.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lbl_admin_audio = QLabel("файл не выбран")
+        self.lbl_admin_audio.setObjectName("admin_file_name")
+        self.lbl_admin_audio.setMinimumWidth(120)
+        audio_row.addWidget(self.btn_admin_audio)
+        audio_row.addWidget(self.lbl_admin_audio, 1)
+
+        cover_row = QHBoxLayout(); cover_row.setSpacing(8)
+        self.btn_admin_cover = QPushButton("Выбрать обложку")
+        self.btn_admin_cover.setObjectName("admin_file_btn")
+        self.btn_admin_cover.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lbl_admin_cover = QLabel("файл не выбран (необязательно)")
+        self.lbl_admin_cover.setObjectName("admin_file_name")
+        self.lbl_admin_cover.setMinimumWidth(120)
+        cover_row.addWidget(self.btn_admin_cover)
+        cover_row.addWidget(self.lbl_admin_cover, 1)
+
+        self.admin_lyrics = QTextEdit(); self.admin_lyrics.setObjectName("admin_text")
+        self.admin_lyrics.setPlaceholderText("Текст песни (необязательно)")
+        self.admin_lyrics.setFixedHeight(140)
+
+        self.btn_admin_submit = QPushButton("Загрузить трек в библиотеку")
+        self.btn_admin_submit.setObjectName("admin_submit")
+        self.btn_admin_submit.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_admin_submit.setMinimumHeight(44)
+
+        form.addWidget(QLabel("Название трека"))
+        form.addWidget(self.admin_title)
+        form.addWidget(QLabel("Исполнитель (username)"))
+        form.addWidget(self.admin_artist)
+        form.addWidget(QLabel("Жанр"))
+        form.addWidget(self.admin_genre)
+        form.addWidget(QLabel("Аудио файл"))
+        form.addLayout(audio_row)
+        form.addWidget(QLabel("Обложка"))
+        form.addLayout(cover_row)
+        form.addWidget(QLabel("Текст песни"))
+        form.addWidget(self.admin_lyrics)
+        form.addSpacing(8)
+        form.addWidget(self.btn_admin_submit)
+
+        la.addWidget(form_widget, 0, Qt.AlignmentFlag.AlignHCenter)
+        la.addStretch(1)
+        self.stacked_pages.addWidget(self.page_admin)
+
         # About
         self.page_about = QWidget()
-        la = QVBoxLayout(self.page_about)
-        la.setContentsMargins(24, 24, 24, 24); la.setSpacing(10); la.addStretch(1)
+        lao = QVBoxLayout(self.page_about)
+        lao.setContentsMargins(24, 24, 24, 24); lao.setSpacing(10); lao.addStretch(1)
         self.label_about = QLabel("Fresh Void — fresh sound from the Void\nКастомный музыкальный плеер на Python и PySide6.\nСоздатели: Kvinkxerli и Kniewew")
         self.label_about.setStyleSheet(PAGE_STYLE)
         self.label_about.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        la.addWidget(self.label_about)
+        lao.addWidget(self.label_about)
         self.repo_link = QLabel(
             '<a href="https://github.com/Kvinkxerli/Fresh-void" '
             'style="color: #6cb4ff; text-decoration: none;">'
             "https://github.com/Kvinkxerli/Fresh-void</a>"
         )
         self.repo_link.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        la.addWidget(self.repo_link)
-        la.addStretch(2)
+        lao.addWidget(self.repo_link)
+        lao.addStretch(2)
         self.repo_link.setOpenExternalLinks(True)
         self.label_about_hint = QLabel("Space — пауза · F11 — полный экран · Ctrl+F — поиск")
         self.label_about_hint.setStyleSheet("color:#7a7a85; font-size:13px; background:transparent;")
         self.label_about_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        la.addWidget(self.label_about_hint)
-        la.addStretch(2)
+        lao.addWidget(self.label_about_hint)
+        lao.addStretch(2)
         self.stacked_pages.addWidget(self.page_about)
 
         # Account
@@ -566,13 +682,13 @@ class Ui_MainWindow(object):
         self.gridLayout.setColumnMinimumWidth(1, 170); self.gridLayout.setColumnMinimumWidth(3, 110)
 
         lp = QWidget(); lp.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        lpl = QHBoxLayout(lp); lpl.setSpacing(12); lpl.setContentsMargins(0,0,0,0)
+        lpl = QHBoxLayout(lp); lpl.setSpacing(12); lpl.setContentsMargins(0, 0, 0, 0)
         self.label_cover = QLabel(); self.label_cover.setFixedSize(56, 56)
         self.label_cover.setStyleSheet("background-color: #2b2b2b; border-radius: 6px;")
         self.label_cover.setScaledContents(True); self.label_cover.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lpl.addWidget(self.label_cover)
         ttp = QWidget(); ttp.setMaximumWidth(240)
-        ttl = QVBoxLayout(ttp); ttl.setSpacing(2); ttl.setContentsMargins(0,0,0,0); ttl.addStretch()
+        ttl = QVBoxLayout(ttp); ttl.setSpacing(2); ttl.setContentsMargins(0, 0, 0, 0); ttl.addStretch()
         self.label_title = QLabel("Название трека")
         self.label_title.setStyleSheet("font-size:14px; font-weight:bold; color:#ffffff;")
         ttl.addWidget(self.label_title)
@@ -584,69 +700,80 @@ class Ui_MainWindow(object):
         self.gridLayout.addWidget(lp, 1, 1, 3, 1)
 
         cp = QWidget(); cp.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
-        cpl = QHBoxLayout(cp); cpl.setSpacing(12); cpl.setContentsMargins(0,0,0,0)
+        cpl = QHBoxLayout(cp); cpl.setSpacing(12); cpl.setContentsMargins(0, 0, 0, 0)
         cl = QWidget(); cl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
-        cll = QHBoxLayout(cl); cll.setSpacing(8); cll.setContentsMargins(0,0,0,0)
-        self.btn_like = QPushButton(); self.btn_like.setFixedSize(40,40)
+        cll = QHBoxLayout(cl); cll.setSpacing(8); cll.setContentsMargins(0, 0, 0, 0)
+        self.btn_like = QPushButton(); self.btn_like.setFixedSize(40, 40)
         self.btn_like.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_like.setStyleSheet(GHOST_BTN_STYLE)
         self.btn_like.setIcon(QIcon(":/icons/icons/favorite_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg"))
-        self.btn_like.setIconSize(QSize(24,24)); self.btn_like.setCheckable(True)
+        self.btn_like.setIconSize(QSize(24, 24)); self.btn_like.setCheckable(True)
         cll.addWidget(self.btn_like)
-        self.btn_shuffle = QPushButton(); self.btn_shuffle.setFixedSize(40,40)
+        self.btn_shuffle = QPushButton(); self.btn_shuffle.setFixedSize(40, 40)
         self.btn_shuffle.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_shuffle.setStyleSheet(GHOST_BTN_STYLE)
         self.btn_shuffle.setIcon(QIcon(":/icons/icons/shuffle_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg"))
-        self.btn_shuffle.setIconSize(QSize(24,24)); self.btn_shuffle.setCheckable(True)
+        self.btn_shuffle.setIconSize(QSize(24, 24)); self.btn_shuffle.setCheckable(True)
         cll.addWidget(self.btn_shuffle)
         cpl.addWidget(cl)
 
         pb = QWidget(); pb.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
-        pbl = QHBoxLayout(pb); pbl.setSpacing(12); pbl.setContentsMargins(0,0,0,0)
-        self.btn_prev = QPushButton(); self.btn_prev.setFixedSize(40,40)
+        pbl = QHBoxLayout(pb); pbl.setSpacing(12); pbl.setContentsMargins(0, 0, 0, 0)
+        self.btn_prev = QPushButton(); self.btn_prev.setFixedSize(40, 40)
         self.btn_prev.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_prev.setStyleSheet(ROUND_BTN_STYLE)
         self.btn_prev.setIcon(QIcon(":/icons/icons/arrow_back_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg"))
-        self.btn_prev.setIconSize(QSize(24,24))
+        self.btn_prev.setIconSize(QSize(24, 24))
         pbl.addWidget(self.btn_prev)
-        self.btn_play = QPushButton(); self.btn_play.setFixedSize(48,48)
+        self.btn_play = QPushButton(); self.btn_play.setFixedSize(48, 48)
         self.btn_play.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_play.setStyleSheet(PLAY_BTN_STYLE)
         self.btn_play.setIcon(QIcon(":/icons/icons/play_arrow_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg"))
-        self.btn_play.setIconSize(QSize(28,28))
+        self.btn_play.setIconSize(QSize(28, 28))
         pbl.addWidget(self.btn_play)
-        self.btn_next = QPushButton(); self.btn_next.setFixedSize(40,40)
+        self.btn_next = QPushButton(); self.btn_next.setFixedSize(40, 40)
         self.btn_next.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_next.setStyleSheet(ROUND_BTN_STYLE)
         self.btn_next.setIcon(QIcon(":/icons/icons/arrow_forward_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg"))
-        self.btn_next.setIconSize(QSize(24,24))
+        self.btn_next.setIconSize(QSize(24, 24))
         pbl.addWidget(self.btn_next)
         cpl.addWidget(pb)
 
         cr = QWidget(); cr.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
-        crl = QHBoxLayout(cr); crl.setSpacing(8); crl.setContentsMargins(0,0,0,0)
-        self.btn_repeat = QPushButton(); self.btn_repeat.setFixedSize(40,40)
+        crl = QHBoxLayout(cr); crl.setSpacing(8); crl.setContentsMargins(0, 0, 0, 0)
+        self.btn_repeat = QPushButton(); self.btn_repeat.setFixedSize(40, 40)
         self.btn_repeat.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_repeat.setIcon(QIcon(":/icons/icons/repeat_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg"))
-        self.btn_repeat.setIconSize(QSize(24,24)); self.btn_repeat.setCheckable(True)
+        self.btn_repeat.setIconSize(QSize(24, 24)); self.btn_repeat.setCheckable(True)
         crl.addWidget(self.btn_repeat)
-        self.btn_dislike = QPushButton(); self.btn_dislike.setFixedSize(40,40)
+        self.btn_dislike = QPushButton(); self.btn_dislike.setFixedSize(40, 40)
         self.btn_dislike.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_dislike.setIcon(QIcon(":/icons/icons/heart_minus_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg"))
-        self.btn_dislike.setIconSize(QSize(24,24)); self.btn_dislike.setCheckable(True)
+        self.btn_dislike.setIconSize(QSize(24, 24)); self.btn_dislike.setCheckable(True)
         crl.addWidget(self.btn_dislike)
         cpl.addWidget(cr)
         self.gridLayout.addWidget(cp, 1, 2, 3, 1)
 
         rp = QWidget(); rp.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        rpl = QHBoxLayout(rp); rpl.setSpacing(0); rpl.setContentsMargins(0,0,0,0)
+        rpl = QHBoxLayout(rp); rpl.setSpacing(0); rpl.setContentsMargins(0, 0, 0, 0)
         vqp = QWidget()
-        vql = QHBoxLayout(vqp); vql.setSpacing(8); vql.setContentsMargins(0,0,0,0); vql.addStretch()
-        self.btn_lyrics = QPushButton(); self.btn_lyrics.setFixedSize(40,40)
+        vql = QHBoxLayout(vqp); vql.setSpacing(8); vql.setContentsMargins(0, 0, 0, 0); vql.addStretch()
+        self.btn_add_to_playlist = QPushButton(); self.btn_add_to_playlist.setFixedSize(40, 40)
+        self.btn_add_to_playlist.setObjectName("btn_add_to_playlist")
+        self.btn_add_to_playlist.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_add_to_playlist.setToolTip("Добавить в плейлист")
+        _icon_add = QIcon(":/icons/icons/playlist_add_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg")
+        if _icon_add.isNull():
+            self.btn_add_to_playlist.setText("＋")
+        else:
+            self.btn_add_to_playlist.setIcon(_icon_add)
+        self.btn_add_to_playlist.setIconSize(QSize(24, 24))
+        vql.addWidget(self.btn_add_to_playlist)
+        self.btn_lyrics = QPushButton(); self.btn_lyrics.setFixedSize(40, 40)
         self.btn_lyrics.setObjectName("btn_lyrics")
         self.btn_lyrics.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_lyrics.setIcon(QIcon(":/icons/icons/queue_music_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg"))
-        self.btn_lyrics.setIconSize(QSize(24,24))
+        self.btn_lyrics.setIconSize(QSize(24, 24))
         self.btn_lyrics.setToolTip("Текст песни")
         vql.addWidget(self.btn_lyrics)
         self.slider_volume = QSlider(Qt.Orientation.Vertical)
@@ -658,7 +785,7 @@ class Ui_MainWindow(object):
         rpl.addWidget(vqp)
         self.gridLayout.addWidget(rp, 1, 3, 3, 1)
 
-        pr = QHBoxLayout(); pr.setSpacing(8); pr.setContentsMargins(0,0,0,0)
+        pr = QHBoxLayout(); pr.setSpacing(8); pr.setContentsMargins(0, 0, 0, 0)
         self.label_time_current = QLabel("0:00")
         self.label_time_current.setStyleSheet(TIME_STYLE)
         self.label_time_current.setMinimumWidth(34)
@@ -679,7 +806,7 @@ class Ui_MainWindow(object):
 
         self.layout_main.addWidget(self.player_bar, 0)
 
-        # --- Now Playing: полное окно трека поверх всего окна ---
+        # --- Now Playing ---
         self.np_overlay = QFrame(self.centralwidget)
         self.np_overlay.setObjectName("np_overlay")
         self.np_overlay.setStyleSheet(NP_STYLE)
@@ -819,6 +946,22 @@ class Ui_MainWindow(object):
         np_vol.addWidget(self.np_slider_volume)
         np_vol.addStretch()
         npc.addLayout(np_vol)
+
+        np_add = QHBoxLayout(); np_add.setSpacing(8)
+        np_add.addStretch()
+        self.np_btn_add = QPushButton(); self.np_btn_add.setFixedSize(40, 40)
+        self.np_btn_add.setObjectName("np_btn_add")
+        self.np_btn_add.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.np_btn_add.setStyleSheet(GHOST_BTN_STYLE)
+        self.np_btn_add.setToolTip("Добавить в плейлист")
+        if _icon_add.isNull():
+            self.np_btn_add.setText("＋")
+        else:
+            self.np_btn_add.setIcon(_icon_add)
+        self.np_btn_add.setIconSize(QSize(24, 24))
+        np_add.addWidget(self.np_btn_add)
+        np_add.addStretch()
+        npc.addLayout(np_add)
         npc.addStretch(2)
         np_body.addWidget(np_center, 0)
 
@@ -853,7 +996,7 @@ class Ui_MainWindow(object):
 
         for b in (self.btn_np_close, self.btn_np_lyrics, self.np_btn_like, self.np_btn_shuffle,
                   self.np_btn_prev, self.np_btn_play, self.np_btn_next, self.np_btn_repeat,
-                  self.np_btn_dislike):
+                  self.np_btn_dislike, self.np_btn_add):
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
         MainWindow.setCentralWidget(self.centralwidget)
@@ -869,6 +1012,7 @@ class Ui_MainWindow(object):
         self.btn_toggle_sidebar.setText("<")
         self.btn_nav_home.setText(_tr("MainWindow", "Главная", None))
         self.btn_nav_playlists.setText(_tr("MainWindow", "Плейлисты", None))
+        self.btn_nav_admin.setText(_tr("MainWindow", "Админ-панель", None))
         self.lineEdit.setPlaceholderText(_tr("MainWindow", "   Поиск", None))
         self.btn_about.setText(_tr("MainWindow", "О программе", None))
         self.btn_account.setText(_tr("MainWindow", "Аккаунт", None))
@@ -876,35 +1020,36 @@ class Ui_MainWindow(object):
 
 
 # ===========================================================================
-#  ЧАСТЬ 2. HomeWindow — логика + прямая интеграция с AudioPlayer
+#  Настройки
 # ===========================================================================
 SETTINGS_FILE = "settings.json"
 
 settings_var = {
     "resolution": {"w": 0, "h": 0},
     "Login_info": {"username": "none", "password": "none", "mail": "none"},
-    "player": {"volume": 70, "shuffle": False, "repeat": False, "likes": [], "dislikes": []},
+    "player": {"volume": 70, "shuffle": False, "repeat": False},
     "sidebar": {"collapsed": False},
 }
 
 
 def upload_userinfo():
+    if not os.path.exists(SETTINGS_FILE):
+        return
     try:
         with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
             loaded = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
-        return
-    for section, defaults in settings_var.items():
-        data = loaded.get(section)
-        if isinstance(data, dict):
-            defaults.update(data)
+        for section in settings_var:
+            if isinstance(loaded.get(section), dict):
+                settings_var[section].update(loaded[section])
+    except Exception:
+        pass
 
 
 def save_userinfo():
     try:
         with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
             json.dump(settings_var, f, ensure_ascii=False, indent=4)
-    except OSError:
+    except Exception:
         pass
 
 
@@ -912,214 +1057,226 @@ upload_userinfo()
 
 
 # ===========================================================================
-#  ФУНКЦИИ ДЛЯ РАБОТЫ С ПЛЕЙЛИСТАМИ В БД
+#  БД
 # ===========================================================================
+def zapros_to_bd(zapros, params=None, fetch=True):
+    conn = None
+    cur = None
+    try:
+        conn = psycopg2.connect(
+            user="postgres", password="1111", host="127.0.0.1", port="5432", database="fresh_void"
+        )
+        cur = conn.cursor()
+        if params is not None:
+            cur.execute(zapros, params)
+        else:
+            cur.execute(zapros)
+        if fetch:
+            rows = cur.fetchall()
+            conn.commit()
+            return rows
+        conn.commit()
+        return True
+    except Exception as error:
+        if conn:
+            conn.rollback()
+        print(f"Ошибка при работе с PostgreSQL: {error}")
+        return None
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+
 def get_current_user_id(username):
-    """Получает ID пользователя по имени."""
-    res = zapros_to_bd("SELECT id FROM users WHERE username = %s", (username,), fetch=True)
+    res = zapros_to_bd("SELECT id FROM users WHERE username = %s", (username,), True)
     return res[0][0] if res else None
 
-def create_playlist_in_db(user_id, playlist_name):
-    """Создает новый плейлист."""
-    return zapros_to_bd(
-        "INSERT INTO playlists (user_id, name) VALUES (%s, %s) RETURNING id",
-        (user_id, playlist_name), fetch=True
-    )
+
+def get_user_role(user_id):
+    if not user_id:
+        return None
+    res = zapros_to_bd("SELECT status FROM users WHERE id = %s", (user_id,), True)
+    return res[0][0] if res else None
+
 
 def get_user_playlists(user_id):
-    """Получает список плейлистов пользователя."""
-    return zapros_to_bd(
-        "SELECT id, name FROM playlists WHERE user_id = %s ORDER BY created_at DESC",
-        (user_id,), fetch=True
-    ) or []
-
-def get_tracks_for_playlist(playlist_id):
-    """Получает треки конкретного плейлиста с полной информацией."""
-    return zapros_to_bd(
-        """SELECT t.id, t.title, t.audio_file, t.covers_file, u.username, t.genre, t.lyrics 
-           FROM tracks t 
-           JOIN users u ON t.artist_id = u.id 
-           JOIN playlist_tracks pt ON t.id = pt.track_id 
-           WHERE pt.playlist_id = %s 
-           ORDER BY pt.added_at DESC""",
-        (playlist_id,), fetch=True
-    ) or []
-
-def add_track_to_playlist_db(playlist_id, track_id):
-    """Добавляет трек в плейлист (игнорирует дубликаты)."""
-    try:
-        zapros_to_bd(
-            "INSERT INTO playlist_tracks (playlist_id, track_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
-            (playlist_id, track_id), fetch=False
-        )
-        return True
-    except Exception as e:
-        print(f"Ошибка добавления в плейлист: {e}")
-        return False
+    return zapros_to_bd("SELECT id, title FROM playlists WHERE user_id = %s ORDER BY id", (user_id,), True) or []
 
 
+def get_user_likes(user_id):
+    if not user_id:
+        return set()
+    rows = zapros_to_bd("SELECT track_id FROM likes WHERE user_id = %s", (user_id,), True) or []
+    return {r[0] for r in rows}
+
+
+def get_user_dislikes(user_id):
+    if not user_id:
+        return set()
+    rows = zapros_to_bd("SELECT track_id FROM dislikes WHERE user_id = %s", (user_id,), True) or []
+    return {r[0] for r in rows}
+
+
+# ===========================================================================
+#  HomeWindow
+# ===========================================================================
 class HomeWindow(QMainWindow):
     logout_requested = Signal()
 
     def __init__(self, username=None):
         super().__init__()
-        self.save_timer = QTimer(self)
-        self.save_timer.setSingleShot(True)
-        self.save_timer.setInterval(400)
-        self.save_timer.timeout.connect(save_userinfo)
-
+        upload_userinfo()
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
-
+        self.setWindowIcon(QIcon('icons/fresh_void.ico'))
         self.player = AudioPlayer(self)
 
         self._track_files = []
         self._track_meta = []
         self._current_track_idx = -1
         self._is_seeking = False
-        self._was_playing_before_seek = False
-
-        self.username = username or settings_var["Login_info"]["username"]
-        self.user_id = get_current_user_id(self.username) if self.username != "none" else None
+        self._current_playlist_id = None
+        self._current_playlist_title = ""
+        self._shuffle_order = None
+        self._shuffle_pos = -1
         self._sidebar_collapsed = False
         self._sidebar_anim = None
         self._np_anim = None
         self._lyrics_anim = None
+        self._admin_audio_path = None
+        self._admin_cover_path = None
+
+        self.username = username or settings_var["Login_info"]["username"]
+        self.user_id = get_current_user_id(self.username) if self.username not in ("", "none", None) else None
+        self.user_role = get_user_role(self.user_id)
+        self.is_admin = (self.user_role == "admin")
+
+        self.liked_ids = get_user_likes(self.user_id)
+        self.disliked_ids = get_user_dislikes(self.user_id)
+
         self._np_effect = QGraphicsOpacityEffect(self.ui.np_overlay)
         self._np_effect.setOpacity(0.0)
         self.ui.np_overlay.setGraphicsEffect(self._np_effect)
-
-        self._current_playlist_id = None
-        self._shuffle_order = None     # <-- порядок индексов при shuffle
-        self._shuffle_pos = -1         # <-- текущая позиция в shuffle-порядке
-        self._is_auto_nexting = False  # <-- защита от двойного вызова _on_next
 
         self._icon_play = QIcon(":/icons/icons/play_arrow_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg")
         self._icon_pause = QIcon(":/icons/icons/pause_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.svg")
 
         self._nav_items = [
-            (self.ui.btn_nav_home, "Главная", "Г"),
-            (self.ui.btn_nav_playlists, "Плейлисты", "П"),
-            (self.ui.btn_about, "О программе", "О"),
-            (self.ui.btn_account, "Аккаунт", "А"),
+            (self.ui.btn_nav_home, "Главная", "Г", self.ui.page_home),
+            (self.ui.btn_nav_playlists, "Плейлисты", "П", self.ui.page_playlists),
+        ]
+        if self.is_admin:
+            self.ui.btn_nav_admin.setVisible(True)
+            self._nav_items.append((self.ui.btn_nav_admin, "Админ-панель", "АД", self.ui.page_admin))
+        self._nav_items += [
+            (self.ui.btn_about, "О программе", "О", self.ui.page_about),
+            (self.ui.btn_account, "Аккаунт", "А", self.ui.page_account),
         ]
 
         self._load_tracks()
         self._connect_signals()
         self._restore_state()
         self._load_resolution()
-
         self.ui.label_cover.setPixmap(default_cover())
 
+    def _current_list(self):
+        return self.ui.listWidget if self._current_playlist_id is None else self.ui.listPlaylistTracks
+
     def _load_tracks(self, playlist_id=None):
-        """Загружает треки: либо все, либо из конкретного плейлиста."""
         self._current_playlist_id = playlist_id
-        lw = self.ui.listWidget if playlist_id is None else self.ui.listPlaylistTracks
+        lw = self._current_list()
 
         if playlist_id is None:
             db_tracks = zapros_to_bd(
-                'SELECT t.id, t.title, t.audio_file, t.covers_file, u.username, t.genre, t.lyrics '
-                'FROM tracks t JOIN users u ON t.artist_id = u.id', (), True) or []
+                "SELECT t.id, t.title, t.audio_file, t.covers_file, u.username, t.genre, t.lyrics "
+                "FROM tracks t JOIN users u ON t.artist_id = u.id", (), True
+            ) or []
+        elif playlist_id == LIKES_PLAYLIST:
+            db_tracks = zapros_to_bd(
+                "SELECT t.id, t.title, t.audio_file, t.covers_file, u.username, t.genre, t.lyrics "
+                "FROM likes l JOIN tracks t ON l.track_id = t.id JOIN users u ON t.artist_id = u.id "
+                "WHERE l.user_id = %s ORDER BY l.id", (self.user_id,), True
+            ) or []
         else:
-            db_tracks = get_tracks_for_playlist(playlist_id)
+            db_tracks = zapros_to_bd(
+                "SELECT t.id, t.title, t.audio_file, t.covers_file, u.username, t.genre, t.lyrics "
+                "FROM playlist_tracks pt JOIN tracks t ON pt.track_id = t.id JOIN users u ON t.artist_id = u.id "
+                "WHERE pt.playlist_id = %s ORDER BY pt.id", (playlist_id,), True
+            ) or []
 
-        db_tracks_sorted = sorted(db_tracks, key=lambda x: os.path.splitext(x[1] or "")[0].lower())
-
+        db_tracks.sort(key=lambda x: (x[1] or "").lower())
         lw.clear()
         self._track_files = []
         self._track_meta = []
-        lw.setUpdatesEnabled(False)
 
-        for row in db_tracks_sorted:
-            track_id, title, audio_filename, cover_filename, artist, genre, lyrics = row
-            audio_path = os.path.join(MUSIC_DIR, audio_filename)
-            if not os.path.isfile(audio_path):
+        for row in db_tracks:
+            track_id, title, audio_file, cover_file, artist, genre, lyrics = row
+            if track_id in self.disliked_ids and playlist_id is None:
+                continue
+            if not os.path.isfile(os.path.join(MUSIC_DIR, audio_file)):
                 continue
 
-            track_index = len(self._track_files)
-            self._track_files.append(audio_filename)
-            track_name = title or os.path.splitext(audio_filename)[0]
+            idx = len(self._track_files)
+            self._track_files.append(audio_file)
+            name = title or os.path.splitext(audio_file)[0]
 
             cover_pm = None
-            if cover_filename:
-                cover_path = os.path.join(COVERS_DIR, cover_filename)
-                if os.path.isfile(cover_path):
-                    pm = QPixmap(cover_path)
-                    if not pm.isNull():
-                        cover_pm = pm
-
+            if cover_file and os.path.isfile(os.path.join(COVERS_DIR, cover_file)):
+                pm = QPixmap(os.path.join(COVERS_DIR, cover_file))
+                if not pm.isNull():
+                    cover_pm = pm
             if cover_pm is None:
-                colors = COVER_COLORS[track_index % len(COVER_COLORS)]
-                initials = "".join(w[0] for w in track_name.split()[:2]).upper() or "?"
-                cover_pm = render_cover(colors[0], colors[1], initials)
+                c1, c2 = COVER_COLORS[idx % len(COVER_COLORS)]
+                initials = "".join(w[0] for w in name.split()[:2]).upper() or "?"
+                cover_pm = render_cover(c1, c2, initials)
 
             self._track_meta.append({
-                "id": track_id,
-                "file": audio_filename,
-                "title": track_name,
-                "artist": artist or "Неизвестен",
-                "genre": genre or "",
-                "lyrics": lyrics or "",
-                "cover": cover_pm,
+                "id": track_id, "file": audio_file, "title": name,
+                "artist": artist or "Неизвестен", "genre": genre or "",
+                "lyrics": lyrics or "", "cover": cover_pm,
+                "liked": track_id in self.liked_ids, "disliked": track_id in self.disliked_ids,
             })
 
-            item = QListWidgetItem(track_name)
-            item.setData(Qt.ItemDataRole.UserRole, track_index)
+            item = QListWidgetItem(name)
+            item.setData(Qt.ItemDataRole.UserRole, idx)
             item.setIcon(QIcon(cover_pm.scaled(200, 200, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)))
-
-            if playlist_id is None:
-                item.setData(Qt.ItemDataRole.UserRole + 1, track_id)
-
             lw.addItem(item)
 
-        lw.setUpdatesEnabled(True)
-
+        self._update_likes_count()
+        self._sync_like_buttons()
         if playlist_id is None:
-            count = len(self._track_files)
-            self.ui.label_home_header.setText(f"Свежая волна · {count}")
-            self.ui.label_account_stats.setText(f"Треков: {count} · В избранном: 0")
-
-        # Если shuffle включён — перестраиваем порядок под новый список треков
-        if settings_var["player"].get("shuffle"):
-            self._current_track_idx = -1
-            self._build_shuffle_order()
+            self.apply_filter()
 
     def _connect_signals(self):
         ui = self.ui
-
         ui.btn_toggle_sidebar.clicked.connect(self.toggle_sidebar)
-        for i, (btn, _, _) in enumerate(self._nav_items):
-            btn.clicked.connect(lambda _, idx=i: self.show_page(idx))
+        for btn, _, _, page in self._nav_items:
+            btn.clicked.connect(lambda _, p=page: self.show_page(p))
 
         ui.pushButton.clicked.connect(self._on_search)
         ui.lineEdit.returnPressed.connect(self._on_search)
         ui.lineEdit.textChanged.connect(lambda _: self.apply_filter())
-        ui.btn_filter_likes.toggled.connect(lambda _: self.apply_filter())
 
         ui.listWidget.itemClicked.connect(self._on_item_clicked)
         ui.listPlaylistTracks.itemClicked.connect(self._on_item_clicked)
-
         ui.label_cover.setCursor(Qt.CursorShape.PointingHandCursor)
-        ui.label_cover.setToolTip("Открыть плеер")
         ui.label_cover.installEventFilter(self)
-
         ui.btn_lyrics.clicked.connect(lambda: self.open_now_playing(with_lyrics=True))
 
         ui.btn_play.clicked.connect(self.player.toggle_play_pause)
         ui.btn_prev.clicked.connect(self._on_prev)
         ui.btn_next.clicked.connect(self._on_next)
         ui.slider_volume.valueChanged.connect(self._on_volume_changed)
-
-        ui.horizontalSliderProgress.sliderPressed.connect(self._on_seek_pressed)
+        ui.horizontalSliderProgress.sliderPressed.connect(lambda: setattr(self, "_is_seeking", True))
         ui.horizontalSliderProgress.sliderReleased.connect(self._on_seek_released)
-        ui.horizontalSliderProgress.sliderMoved.connect(
-            lambda v: ui.label_time_current.setText(_fmt_ms(v)))
 
         ui.btn_shuffle.toggled.connect(self._on_shuffle)
         ui.btn_repeat.toggled.connect(self._on_repeat)
         ui.btn_like.toggled.connect(self._on_like)
         ui.btn_dislike.toggled.connect(self._on_dislike)
-
+        ui.btn_add_to_playlist.clicked.connect(self._on_add_button)
         ui.btn_logout.clicked.connect(self._on_logout)
 
         ui.btn_np_close.clicked.connect(self.close_now_playing)
@@ -1131,54 +1288,45 @@ class HomeWindow(QMainWindow):
         ui.np_btn_repeat.toggled.connect(self._on_repeat)
         ui.np_btn_like.toggled.connect(self._on_like)
         ui.np_btn_dislike.toggled.connect(self._on_dislike)
+        ui.np_btn_add.clicked.connect(self._on_add_button)
         ui.np_slider_volume.valueChanged.connect(self._on_volume_changed)
-        ui.np_slider_progress.sliderPressed.connect(self._on_seek_pressed)
+        ui.np_slider_progress.sliderPressed.connect(lambda: setattr(self, "_is_seeking", True))
         ui.np_slider_progress.sliderReleased.connect(self._on_seek_released)
-        ui.np_slider_progress.sliderMoved.connect(
-            lambda v: ui.np_label_time_current.setText(_fmt_ms(v)))
+
+        ui.btn_nav_playlists.clicked.connect(self._load_playlists_list)
+        ui.btn_create_playlist.clicked.connect(self._on_create_playlist)
+        ui.listPlaylists.itemClicked.connect(self._on_playlist_clicked)
+        ui.btn_back_to_playlists.clicked.connect(lambda: self.show_page(ui.page_playlists))
+
+        ui.listWidget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        ui.listWidget.customContextMenuRequested.connect(self._on_track_menu)
+        ui.listPlaylistTracks.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        ui.listPlaylistTracks.customContextMenuRequested.connect(self._on_playlist_track_menu)
+        ui.listPlaylists.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        ui.listPlaylists.customContextMenuRequested.connect(self._on_playlists_menu)
+
+        ui.btn_admin_audio.clicked.connect(self._on_admin_select_audio)
+        ui.btn_admin_cover.clicked.connect(self._on_admin_select_cover)
+        ui.btn_admin_submit.clicked.connect(self._on_admin_submit)
 
         self.player.position_changed.connect(self._on_position_from_player)
         self.player.duration_changed.connect(self._on_duration_from_player)
         self.player.state_changed.connect(self._on_state_from_player)
 
-        # === СИГНАЛЫ ДЛЯ ПЛЕЙЛИСТОВ ===
-        self.ui.btn_nav_playlists.clicked.connect(self._load_playlists_list)
-        self.ui.listPlaylists.itemClicked.connect(self._on_playlist_clicked)
-        self.ui.btn_create_playlist.clicked.connect(self._on_create_playlist)
-        self.ui.btn_back_to_playlists.clicked.connect(lambda: self.ui.stacked_pages.setCurrentWidget(self.ui.page_playlists))
-
-        # Контекстное меню для добавления в плейлист (правый клик по треку на главной)
-        self.ui.listWidget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.ui.listWidget.customContextMenuRequested.connect(self._on_add_to_playlist_context)
-
     def _restore_state(self):
         cfg = settings_var["player"]
-        ui = self.ui
-
-        vol = int(cfg.get("volume", 70))
-        for s in (ui.slider_volume, ui.np_slider_volume):
-            s.blockSignals(True)
-            s.setValue(vol)
-            s.blockSignals(False)
-        ui.slider_volume.setToolTip(f"Громкость: {vol}%")
-        self.player.set_volume(vol)
-
-        for btn, np_btn, key in ((ui.btn_shuffle, ui.np_btn_shuffle, "shuffle"),
-                                 (ui.btn_repeat, ui.np_btn_repeat, "repeat")):
-            self._sync_toggle_pair(bool(cfg.get(key, False)), btn, np_btn)
-
-        # Если shuffle был включён — строим порядок
-        if settings_var["player"].get("shuffle"):
-            self._build_shuffle_order()
-
-        self._apply_sidebar(bool(settings_var["sidebar"].get("collapsed", False)), animate=False)
+        self._on_volume_changed(int(cfg.get("volume", 70)))
+        self._sync_toggle_pair(bool(cfg.get("shuffle")), self.ui.btn_shuffle, self.ui.np_btn_shuffle)
+        self._sync_toggle_pair(bool(cfg.get("repeat")), self.ui.btn_repeat, self.ui.np_btn_repeat)
+        self._apply_sidebar(bool(settings_var["sidebar"].get("collapsed")), animate=False)
         self._refresh_account()
-        self.show_page(0)
+        self.show_page(self.ui.page_home)
 
+    # --- Сайдбар ---
     def toggle_sidebar(self):
         self._apply_sidebar(not self._sidebar_collapsed)
         settings_var["sidebar"]["collapsed"] = self._sidebar_collapsed
-        self.save_timer.start()
+        save_userinfo()
 
     def _apply_sidebar(self, collapsed, animate=True):
         self._sidebar_collapsed = collapsed
@@ -1187,7 +1335,6 @@ class HomeWindow(QMainWindow):
 
         if self._sidebar_anim:
             self._sidebar_anim.stop()
-            self._sidebar_anim = None
         if animate and self.isVisible():
             group = QParallelAnimationGroup(self)
             for prop in (b"minimumWidth", b"maximumWidth"):
@@ -1197,7 +1344,6 @@ class HomeWindow(QMainWindow):
                 a.setEndValue(width)
                 a.setEasingCurve(QEasingCurve.Type.OutCubic)
                 group.addAnimation(a)
-            group.finished.connect(lambda: setattr(self, "_sidebar_anim", None))
             self._sidebar_anim = group
             group.start()
         else:
@@ -1207,148 +1353,197 @@ class HomeWindow(QMainWindow):
         ui.btn_toggle_sidebar.setText(">" if collapsed else "<")
         ui.label_brand.setText("FV" if collapsed else "Fresh Void")
         ui.frameSearch.setVisible(not collapsed)
-        for btn, full, short in self._nav_items:
+        for btn, full, short, _ in self._nav_items:
             btn.setText(short if collapsed else full)
             btn.setToolTip(full)
             btn.setProperty("collapsed", collapsed)
             btn.style().unpolish(btn)
             btn.style().polish(btn)
 
-    def show_page(self, index):
-        self.ui.stacked_pages.setCurrentIndex(index)
-        btn = self._nav_items[index][0]
-        if not btn.isChecked():
-            btn.setChecked(True)
+    def show_page(self, page):
+        if page is self.ui.page_home and self._current_playlist_id is not None:
+            self._load_tracks()
+        self.ui.stacked_pages.setCurrentWidget(page)
 
+    # --- Поиск ---
     def _on_search(self):
-        text = self.ui.lineEdit.text().strip()
-        if text:
-            self.show_page(0)
-            self.apply_filter()
+        self.show_page(self.ui.page_home)
+        self.apply_filter()
 
     def apply_filter(self):
-        ui = self.ui
-        q = ui.lineEdit.text().strip().lower()
-        likes_only = ui.btn_filter_likes.isChecked()
+        q = self.ui.lineEdit.text().strip().lower()
         visible = 0
-        for row in range(ui.listWidget.count()):
-            item = ui.listWidget.item(row)
-            match_q = (not q) or (q in item.text().lower())
-            liked = bool(item.data(Qt.ItemDataRole.UserRole + 1))
-            match_l = (not likes_only) or liked
-            item.setHidden(not (match_q and match_l))
-            if match_q and match_l:
+        for row in range(self.ui.listWidget.count()):
+            item = self.ui.listWidget.item(row)
+            ok = (not q) or (q in item.text().lower())
+            item.setHidden(not ok)
+            if ok:
                 visible += 1
-        base = f"Поиск: «{q}»" if q else ("Избранное" if likes_only else "Свежая волна")
-        suffix = " — ничего не найдено" if visible == 0 and (q or likes_only) else f" · {visible}"
-        ui.label_home_header.setText(f"{base}{suffix}")
+        base = f"Поиск: «{q}»" if q else "Свежая волна"
+        self.ui.label_home_header.setText(f"{base} · {visible}")
 
+    # --- Треки ---
     def _on_item_clicked(self, item):
         idx = item.data(Qt.ItemDataRole.UserRole)
         if idx is not None:
             self._play_track_by_index(int(idx))
 
     def _play_track_by_index(self, idx):
-        if 0 <= idx < len(self._track_files):
-            self._current_track_idx = idx
-            meta = self._track_meta[idx]
-            filepath = os.path.join(MUSIC_DIR, meta["file"])
-            self.player.load_file(filepath, auto_play=True)
+        if not (0 <= idx < len(self._track_files)):
+            return
+        self._current_track_idx = idx
+        meta = self._track_meta[idx]
+        self.player.load_file(os.path.join(MUSIC_DIR, meta["file"]), auto_play=True)
 
-            fm_t = QFontMetrics(self.ui.label_title.font())
-            fm_a = QFontMetrics(self.ui.label_artist.font())
-            self.ui.label_title.setText(fm_t.elidedText(meta["title"], Qt.TextElideMode.ElideRight, 210))
-            self.ui.label_artist.setText(fm_a.elidedText(meta["artist"], Qt.TextElideMode.ElideRight, 210))
-            self.ui.label_title.setToolTip(meta["title"])
+        fm = QFontMetrics(self.ui.label_title.font())
+        self.ui.label_title.setText(fm.elidedText(meta["title"], Qt.TextElideMode.ElideRight, 210))
+        self.ui.label_artist.setText(fm.elidedText(meta["artist"], Qt.TextElideMode.ElideRight, 210))
+        self.ui.label_cover.setPixmap(meta["cover"].scaled(56, 56, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        self._current_list().setCurrentRow(idx)
 
-            lw_item = (self.ui.listPlaylistTracks if self._current_playlist_id is not None else self.ui.listWidget).item(idx)
-            if lw_item and not lw_item.icon().isNull():
-                self.ui.label_cover.setPixmap(lw_item.icon().pixmap(56, 56))
-            else:
-                self.ui.label_cover.setPixmap(default_cover())
-
-            if self._current_playlist_id is None:
-                self.ui.listWidget.setCurrentRow(idx)
-            else:
-                self.ui.listPlaylistTracks.setCurrentRow(idx)
-
-            # Если в shuffle-режиме — обновим позицию в shuffle-порядке
-            if self._shuffle_order is not None and idx in self._shuffle_order:
-                self._shuffle_pos = self._shuffle_order.index(idx)
-
-            self._sync_now_playing_track()
+        self._sync_like_buttons()
+        self._sync_now_playing_track()
 
     def _on_prev(self):
         if not self._track_files:
             return
-        if self._shuffle_order is not None:
-            # Shuffle-режим: идём назад по shuffle-порядку
-            if self._shuffle_pos > 0:
-                self._shuffle_pos -= 1
-                self._play_track_by_index(self._shuffle_order[self._shuffle_pos])
-            elif settings_var["player"]["repeat"]:
-                # Repeat + начало shuffle → в самый конец (с новым перемешиванием)
-                self._build_shuffle_order()
-                self._shuffle_pos = len(self._shuffle_order) - 1
-                self._play_track_by_index(self._shuffle_order[-1])
+        if self._shuffle_order:
+            self._shuffle_pos = (self._shuffle_pos - 1) % len(self._shuffle_order)
+            self._play_track_by_index(self._shuffle_order[self._shuffle_pos])
         else:
-            # Обычный режим
             if self._current_track_idx > 0:
                 self._play_track_by_index(self._current_track_idx - 1)
             elif settings_var["player"]["repeat"]:
-                # Repeat + начало списка → в самый конец
                 self._play_track_by_index(len(self._track_files) - 1)
 
     def _on_next(self):
         if not self._track_files:
             return
-        if self._shuffle_order is not None:
-            # Shuffle-режим
-            if self._shuffle_pos + 1 < len(self._shuffle_order):
-                self._shuffle_pos += 1
-                self._play_track_by_index(self._shuffle_order[self._shuffle_pos])
-            elif settings_var["player"]["repeat"]:
-                # Конец shuffle + repeat → перемешиваем заново и начинаем сначала
-                self._build_shuffle_order()
-                self._shuffle_pos = 0
-                self._play_track_by_index(self._shuffle_order[0])
-            # Иначе (repeat выключен) — ничего не делаем, плеер остановится
+        if self._shuffle_order:
+            self._shuffle_pos = (self._shuffle_pos + 1) % len(self._shuffle_order)
+            self._play_track_by_index(self._shuffle_order[self._shuffle_pos])
         else:
-            # Обычный режим
             if self._current_track_idx < len(self._track_files) - 1:
                 self._play_track_by_index(self._current_track_idx + 1)
             elif settings_var["player"]["repeat"]:
-                # Конец плейлиста + repeat → начинаем с самого первого трека
                 self._play_track_by_index(0)
 
-    def _build_shuffle_order(self):
-        """Строит случайный порядок треков. Текущий трек ставится на первое место."""
-        n = len(self._track_files)
-        if n == 0:
-            self._shuffle_order = []
-            self._shuffle_pos = -1
-            return
-        self._shuffle_order = list(range(n))
-        random.shuffle(self._shuffle_order)
-        # Если сейчас что-то играет — поставим этот трек на первую позицию в shuffle
-        if 0 <= self._current_track_idx < n:
-            try:
-                idx_in_shuffle = self._shuffle_order.index(self._current_track_idx)
-                self._shuffle_order[0], self._shuffle_order[idx_in_shuffle] = (
-                    self._shuffle_order[idx_in_shuffle], self._shuffle_order[0])
-                self._shuffle_pos = 0
-            except ValueError:
-                self._shuffle_pos = 0
-        else:
-            self._shuffle_pos = 0
+    # --- Плейлисты ---
+    def _load_playlists_list(self):
+        lw = self.ui.listPlaylists
+        lw.clear()
+        fav = QListWidgetItem(f"♥  Избранное · {len(self.liked_ids)}")
+        fav.setData(Qt.ItemDataRole.UserRole, LIKES_PLAYLIST)
+        fav.setData(Qt.ItemDataRole.UserRole + 1, "♥ Избранное")
+        lw.addItem(fav)
 
+        if not self.user_id:
+            return
+        playlists = get_user_playlists(self.user_id)
+        for pl_id, pl_title in playlists:
+            item = QListWidgetItem(f"♪  {pl_title}")
+            item.setData(Qt.ItemDataRole.UserRole, pl_id)
+            item.setData(Qt.ItemDataRole.UserRole + 1, pl_title)
+            lw.addItem(item)
+        self.ui.label_playlists_header.setText(f"Мои плейлисты · {len(playlists) + 1}")
+
+    def _on_playlist_clicked(self, item):
+        pl_id = item.data(Qt.ItemDataRole.UserRole)
+        pl_title = item.data(Qt.ItemDataRole.UserRole + 1)
+        if pl_id is None:
+            return
+        self._current_playlist_title = pl_title
+        self._load_tracks(playlist_id=pl_id)
+        self.ui.label_pl_detail_title.setText(f"{pl_title} · {len(self._track_files)}")
+        self.ui.stacked_pages.setCurrentWidget(self.ui.page_playlist_detail)
+
+    def _on_create_playlist(self):
+        if not self.user_id:
+            QMessageBox.warning(self, "Fresh Void", "Войдите в аккаунт.")
+            return None
+        title, ok = QInputDialog.getText(self, "Новый плейлист", "Название плейлиста:")
+        if ok and title.strip():
+            res = zapros_to_bd("INSERT INTO playlists (user_id, title) VALUES (%s, %s) RETURNING id", (self.user_id, title.strip()[:50]), True)
+            self._load_playlists_list()
+            return res[0][0] if res else None
+        return None
+
+    def _fill_playlist_menu(self, menu):
+        if not self.user_id:
+            menu.addAction("Войдите в аккаунт").setEnabled(False)
+            return
+        for pl_id, pl_title in get_user_playlists(self.user_id):
+            menu.addAction(pl_title).setData(pl_id)
+        menu.addSeparator()
+        menu.addAction("＋ Новый плейлист…").setData("new")
+
+    def _handle_add_action(self, action, track_id):
+        if not action:
+            return
+        data = action.data()
+        pl_id = self._on_create_playlist() if data == "new" else data
+        if isinstance(pl_id, int):
+            zapros_to_bd(
+                "INSERT INTO playlist_tracks (playlist_id, track_id) "
+                "SELECT %s, %s WHERE NOT EXISTS (SELECT 1 FROM playlist_tracks WHERE playlist_id = %s AND track_id = %s)",
+                (pl_id, track_id, pl_id, track_id), False
+            )
+
+    def _on_add_button(self):
+        if not (0 <= self._current_track_idx < len(self._track_meta)):
+            return
+        btn = self.sender() or self.ui.btn_add_to_playlist
+        menu = QMenu(self)
+        self._fill_playlist_menu(menu)
+        act = menu.exec(btn.mapToGlobal(btn.rect().bottomLeft()))
+        self._handle_add_action(act, self._track_meta[self._current_track_idx]["id"])
+
+    def _on_track_menu(self, pos):
+        item = self.ui.listWidget.itemAt(pos)
+        if not item:
+            return
+        idx = item.data(Qt.ItemDataRole.UserRole)
+        menu = QMenu(self)
+        self._fill_playlist_menu(menu.addMenu("Добавить в плейлист"))
+        act = menu.exec(self.ui.listWidget.viewport().mapToGlobal(pos))
+        self._handle_add_action(act, self._track_meta[idx]["id"])
+
+    def _on_playlist_track_menu(self, pos):
+        item = self.ui.listPlaylistTracks.itemAt(pos)
+        if not item or self._current_playlist_id is None:
+            return
+        idx = item.data(Qt.ItemDataRole.UserRole)
+        tid = self._track_meta[idx]["id"]
+        menu = QMenu(self)
+        act = menu.addAction("Убрать")
+        if menu.exec(self.ui.listPlaylistTracks.viewport().mapToGlobal(pos)) is act:
+            if self._current_playlist_id == LIKES_PLAYLIST:
+                zapros_to_bd("DELETE FROM likes WHERE user_id = %s AND track_id = %s", (self.user_id, tid), False)
+                self.liked_ids.discard(tid)
+            else:
+                zapros_to_bd("DELETE FROM playlist_tracks WHERE playlist_id = %s AND track_id = %s", (self._current_playlist_id, tid), False)
+            self._load_tracks(self._current_playlist_id)
+
+    def _on_playlists_menu(self, pos):
+        item = self.ui.listPlaylists.itemAt(pos)
+        if not item:
+            return
+        pl_id = item.data(Qt.ItemDataRole.UserRole)
+        if not isinstance(pl_id, int):
+            return
+        menu = QMenu(self)
+        act = menu.addAction("Удалить плейлист")
+        if menu.exec(self.ui.listPlaylists.viewport().mapToGlobal(pos)) is act:
+            zapros_to_bd("DELETE FROM playlist_tracks WHERE playlist_id = %s", (pl_id,), False)
+            zapros_to_bd("DELETE FROM playlists WHERE id = %s", (pl_id,), False)
+            self._load_playlists_list()
+
+    # --- Now Playing ---
     def open_now_playing(self, with_lyrics=False):
-        self._sync_now_playing()
-        if with_lyrics and not self.ui.btn_np_lyrics.isChecked():
+        self._sync_now_playing_track()
+        if with_lyrics:
             self.ui.btn_np_lyrics.setChecked(True)
         ov = self.ui.np_overlay
-        if not ov.isVisible():
-            self._np_effect.setOpacity(0.0)
         ov.setGeometry(self.ui.centralwidget.rect())
         ov.show()
         ov.raise_()
@@ -1361,7 +1556,6 @@ class HomeWindow(QMainWindow):
     def _fade_overlay(self, show):
         if self._np_anim:
             self._np_anim.stop()
-            self._np_anim = None
         anim = QPropertyAnimation(self._np_effect, b"opacity", self)
         anim.setDuration(160)
         anim.setStartValue(self._np_effect.opacity())
@@ -1372,142 +1566,68 @@ class HomeWindow(QMainWindow):
         self._np_anim = anim
         anim.start()
 
-    def _sync_now_playing(self):
-        ui = self.ui
-        self._sync_now_playing_track()
-        ui.np_slider_progress.setMaximum(ui.horizontalSliderProgress.maximum())
-        ui.np_slider_progress.setValue(ui.horizontalSliderProgress.value())
-        ui.np_label_time_current.setText(ui.label_time_current.text())
-        ui.np_label_time_total.setText(ui.label_time_total.text())
-        ui.np_slider_volume.blockSignals(True)
-        ui.np_slider_volume.setValue(ui.slider_volume.value())
-        ui.np_slider_volume.blockSignals(False)
-        for main_btn, np_btn in ((ui.btn_like, ui.np_btn_like),
-                                 (ui.btn_shuffle, ui.np_btn_shuffle),
-                                 (ui.btn_repeat, ui.np_btn_repeat),
-                                 (ui.btn_dislike, ui.np_btn_dislike)):
-            self._sync_toggle_pair(main_btn.isChecked(), main_btn, np_btn)
-        self._set_play_icons(
-            self.player.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState)
-
     def _sync_now_playing_track(self):
         ui = self.ui
-        idx = self._current_track_idx
-        if 0 <= idx < len(self._track_meta):
-            meta = self._track_meta[idx]
-            cover = meta["cover"].scaled(
-                ui.NP_COVER_SIZE, ui.NP_COVER_SIZE,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation)
+        if 0 <= self._current_track_idx < len(self._track_meta):
+            m = self._track_meta[self._current_track_idx]
+            cover = m["cover"].scaled(ui.NP_COVER_SIZE, ui.NP_COVER_SIZE, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
             ui.np_label_cover.setPixmap(rounded_pixmap(cover, 18))
-            ui.np_label_title.setText(meta["title"])
-            ui.np_label_artist.setText(meta["artist"])
-            genre = (meta["genre"] or "").strip()
-            ui.np_genre.setText(genre)
-            ui.np_genre.setVisible(bool(genre))
-            lyrics = (meta["lyrics"] or "").strip()
-        else:
-            cover = default_cover().scaled(
-                ui.NP_COVER_SIZE, ui.NP_COVER_SIZE,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation)
-            ui.np_label_cover.setPixmap(rounded_pixmap(cover, 18))
-            ui.np_label_title.setText("Название трека")
-            ui.np_label_artist.setText("Исполнитель")
-            ui.np_genre.hide()
-            lyrics = ""
-        if lyrics:
-            ui.np_lyrics_text.setText(lyrics)
-            ui.np_lyrics_text.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-            ui.np_lyrics_text.setStyleSheet("color:#d6d6de; font-size:16px; background:transparent;")
-        else:
-            ui.np_lyrics_text.setText("Текст песни не найден")
-            ui.np_lyrics_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            ui.np_lyrics_text.setStyleSheet(
-                "color:#7a7a85; font-size:14px; font-style:italic; background:transparent;")
+            ui.np_label_title.setText(m["title"])
+            ui.np_label_artist.setText(m["artist"])
+            ui.np_genre.setText(m["genre"])
+            ui.np_genre.setVisible(bool(m["genre"]))
+            ui.np_lyrics_text.setText(m["lyrics"] or "Текст песни не найден")
 
-    def _lyrics_panel_width(self):
-        return max(self.ui.LYRICS_MIN_WIDTH,
-                   min(self.ui.LYRICS_MAX_WIDTH, int(self.width() * 0.42)))
-
-    def _apply_lyrics_panel(self, show, animate=True):
+    def _apply_lyrics_panel(self, show):
         self._set_active(self.ui.btn_np_lyrics, show)
         panel = self.ui.np_lyrics_panel
-        width = self._lyrics_panel_width() if show else 0
-
+        width = max(self.ui.LYRICS_MIN_WIDTH, min(self.ui.LYRICS_MAX_WIDTH, int(self.width() * 0.42))) if show else 0
         if self._lyrics_anim:
             self._lyrics_anim.stop()
-            self._lyrics_anim = None
         if show:
             panel.show()
-        if animate and self.isVisible():
-            group = QParallelAnimationGroup(self)
-            for prop in (b"minimumWidth", b"maximumWidth"):
-                a = QPropertyAnimation(panel, prop)
-                a.setDuration(180)
-                a.setStartValue(panel.width())
-                a.setEndValue(width)
-                a.setEasingCurve(QEasingCurve.Type.OutCubic)
-                group.addAnimation(a)
-            if not show:
-                group.finished.connect(panel.hide)
-            group.finished.connect(lambda: setattr(self, "_lyrics_anim", None))
-            self._lyrics_anim = group
-            group.start()
-        else:
-            panel.setMinimumWidth(width)
-            panel.setMaximumWidth(width)
-            panel.setVisible(show)
+        group = QParallelAnimationGroup(self)
+        for prop in (b"minimumWidth", b"maximumWidth"):
+            a = QPropertyAnimation(panel, prop)
+            a.setDuration(180)
+            a.setStartValue(panel.width())
+            a.setEndValue(width)
+            a.setEasingCurve(QEasingCurve.Type.OutCubic)
+            group.addAnimation(a)
+        if not show:
+            group.finished.connect(panel.hide)
+        self._lyrics_anim = group
+        group.start()
 
+    # --- Плеер ---
     def _on_position_from_player(self, pos_ms):
         if not self._is_seeking:
             self.ui.horizontalSliderProgress.setValue(pos_ms)
             self.ui.np_slider_progress.setValue(pos_ms)
-            text = _fmt_ms(pos_ms)
-            self.ui.label_time_current.setText(text)
-            self.ui.np_label_time_current.setText(text)
+            self.ui.label_time_current.setText(_fmt_ms(pos_ms))
+            self.ui.np_label_time_current.setText(_fmt_ms(pos_ms))
 
-        # Автопереход в конце трека
-        duration = self.ui.horizontalSliderProgress.maximum()
-        if duration > 0 and pos_ms >= duration - 50:
-            if self.player.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
-                if not self._is_auto_nexting:
-                    self._is_auto_nexting = True
-                    self._set_play_icons(True)
-                    QTimer.singleShot(100, self._on_next)
-                    # Сбрасываем флаг через 600 мс, чтобы не было повторных срабатываний
-                    QTimer.singleShot(600, lambda: setattr(self, "_is_auto_nexting", False))
+        dur = self.ui.horizontalSliderProgress.maximum()
+        if dur > 0 and pos_ms >= dur - 80 and self.player.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            if settings_var["player"]["repeat"]:
+                QTimer.singleShot(100, lambda: self._play_track_by_index(self._current_track_idx))
+            else:
+                QTimer.singleShot(100, self._on_next)
 
     def _on_duration_from_player(self, dur_ms):
         self.ui.horizontalSliderProgress.setMaximum(dur_ms)
         self.ui.np_slider_progress.setMaximum(dur_ms)
-        text = _fmt_ms(dur_ms)
-        self.ui.label_time_total.setText(text)
-        self.ui.np_label_time_total.setText(text)
+        self.ui.label_time_total.setText(_fmt_ms(dur_ms))
+        self.ui.np_label_time_total.setText(_fmt_ms(dur_ms))
 
     def _on_state_from_player(self, is_playing):
-        self._set_play_icons(is_playing)
-
-    def _set_play_icons(self, is_playing):
         icon = self._icon_pause if is_playing else self._icon_play
-        tip = "Пауза" if is_playing else "Играть"
-        for btn in (self.ui.btn_play, self.ui.np_btn_play):
-            btn.setIcon(icon)
-            btn.setToolTip(tip)
-
-    def _on_seek_pressed(self):
-        self._is_seeking = True
-        self._was_playing_before_seek = (
-            self.player.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
-        )
+        self.ui.btn_play.setIcon(icon)
+        self.ui.np_btn_play.setIcon(icon)
 
     def _on_seek_released(self):
         slider = self.sender() or self.ui.horizontalSliderProgress
-        value = slider.value()
-        self.player.set_position_ms(value)
-        other = (self.ui.np_slider_progress if slider is self.ui.horizontalSliderProgress
-                 else self.ui.horizontalSliderProgress)
-        other.setValue(value)
+        self.player.set_position_ms(slider.value())
         self._is_seeking = False
 
     def _on_volume_changed(self, value):
@@ -1517,116 +1637,182 @@ class HomeWindow(QMainWindow):
             s.blockSignals(True)
             s.setValue(value)
             s.blockSignals(False)
-        self._on_volume_changed_for_settings(value)
+        settings_var["player"]["volume"] = value
+        save_userinfo()
 
-    def _on_volume_changed_for_settings(self, value):
-        settings_var["player"]["volume"] = int(value)
-        self.save_timer.start()
-        self.ui.slider_volume.setToolTip(f"Громкость: {int(value)}%")
-        self.ui.np_slider_volume.setToolTip(f"Громкость: {int(value)}%")
-
-    def _sync_toggle_pair(self, checked, *buttons):
-        for b in buttons:
+    def _sync_toggle_pair(self, checked, b1, b2):
+        for b in (b1, b2):
             b.blockSignals(True)
-            b.setChecked(bool(checked))
-            b.blockSignals(False)
+            b.setChecked(checked)
             self._set_active(b, checked)
+            b.blockSignals(False)
 
     def _on_shuffle(self, checked):
-        """Включает/выключает режим перемешивания."""
         settings_var["player"]["shuffle"] = bool(checked)
-        self.save_timer.start()
+        save_userinfo()
         self._sync_toggle_pair(checked, self.ui.btn_shuffle, self.ui.np_btn_shuffle)
-        if checked:
-            self._build_shuffle_order()
+        if checked and self._track_files:
+            self._shuffle_order = list(range(len(self._track_files)))
+            random.shuffle(self._shuffle_order)
+            self._shuffle_pos = 0
         else:
             self._shuffle_order = None
-            self._shuffle_pos = -1
 
     def _on_repeat(self, checked):
         settings_var["player"]["repeat"] = bool(checked)
-        self.save_timer.start()
+        save_userinfo()
         self._sync_toggle_pair(checked, self.ui.btn_repeat, self.ui.np_btn_repeat)
 
     def _on_like(self, checked):
-        if checked and self.ui.btn_dislike.isChecked():
-            self._sync_toggle_pair(False, self.ui.btn_dislike, self.ui.np_btn_dislike)
-        self._sync_toggle_pair(checked, self.ui.btn_like, self.ui.np_btn_like)
+        if not (0 <= self._current_track_idx < len(self._track_meta)) or not self.user_id:
+            self._sync_like_buttons()
+            return
+        tid = self._track_meta[self._current_track_idx]["id"]
+        zapros_to_bd("DELETE FROM likes WHERE user_id = %s AND track_id = %s", (self.user_id, tid), False)
+        zapros_to_bd("DELETE FROM dislikes WHERE user_id = %s AND track_id = %s", (self.user_id, tid), False)
+        if checked:
+            zapros_to_bd("INSERT INTO likes (user_id, track_id) VALUES (%s, %s)", (self.user_id, tid), False)
+            self.liked_ids.add(tid)
+            self.disliked_ids.discard(tid)
+        else:
+            self.liked_ids.discard(tid)
+        self._track_meta[self._current_track_idx]["liked"] = checked
+        self._track_meta[self._current_track_idx]["disliked"] = False
+        self._sync_like_buttons()
+        self._update_likes_count()
 
     def _on_dislike(self, checked):
-        if checked and self.ui.btn_like.isChecked():
-            self._sync_toggle_pair(False, self.ui.btn_like, self.ui.np_btn_like)
-        self._sync_toggle_pair(checked, self.ui.btn_dislike, self.ui.np_btn_dislike)
+        if not (0 <= self._current_track_idx < len(self._track_meta)) or not self.user_id:
+            self._sync_like_buttons()
+            return
+        tid = self._track_meta[self._current_track_idx]["id"]
+        zapros_to_bd("DELETE FROM likes WHERE user_id = %s AND track_id = %s", (self.user_id, tid), False)
+        zapros_to_bd("DELETE FROM dislikes WHERE user_id = %s AND track_id = %s", (self.user_id, tid), False)
+        if checked:
+            zapros_to_bd("INSERT INTO dislikes (user_id, track_id) VALUES (%s, %s)", (self.user_id, tid), False)
+            self.disliked_ids.add(tid)
+            self.liked_ids.discard(tid)
+        else:
+            self.disliked_ids.discard(tid)
+        self._track_meta[self._current_track_idx]["liked"] = False
+        self._track_meta[self._current_track_idx]["disliked"] = checked
+        self._sync_like_buttons()
+        if self._current_playlist_id is None and checked:
+            self._load_tracks()
+
+    def _sync_like_buttons(self):
+        liked = disliked = False
+        if 0 <= self._current_track_idx < len(self._track_meta):
+            liked = self._track_meta[self._current_track_idx]["liked"]
+            disliked = self._track_meta[self._current_track_idx]["disliked"]
+        self._sync_toggle_pair(liked, self.ui.btn_like, self.ui.np_btn_like)
+        self._sync_toggle_pair(disliked, self.ui.btn_dislike, self.ui.np_btn_dislike)
+
+    def _update_likes_count(self):
+        self.ui.label_account_stats.setText(f"Треков: {len(self._track_meta)} · В избранном: {len(self.liked_ids)}")
 
     def _refresh_account(self):
         name = self.username if self.username not in ("", "none", None) else "Гость"
-        self.ui.label_account.setText(f"Пользователь: {name}")
+        role_text = f" · роль: {self.user_role}" if self.user_role else ""
+        self.ui.label_account.setText(f"Пользователь: {name}{role_text}")
 
     def _on_logout(self):
         settings_var["Login_info"] = {"username": "none", "password": "none", "mail": "none"}
         save_userinfo()
         self.username = "none"
         self.user_id = None
+        self.is_admin = False
+        self.liked_ids.clear()
+        self.disliked_ids.clear()
         self._refresh_account()
+        self._load_tracks()
         self.logout_requested.emit()
 
-    def _load_resolution(self):
-        try:
-            w = int(settings_var["resolution"].get("w") or 0)
-            h = int(settings_var["resolution"].get("h") or 0)
-        except (TypeError, ValueError):
+    # --- Админ-панель ---
+    def _on_admin_select_audio(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Выбрать аудио", "", "Аудио (*.mp3 *.wav *.flac *.ogg *.m4a)")
+        if path:
+            self._admin_audio_path = path
+            self.ui.lbl_admin_audio.setText(os.path.basename(path))
+
+    def _on_admin_select_cover(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Выбрать обложку", "", "Изображения (*.jpg *.jpeg *.png *.webp)")
+        if path:
+            self._admin_cover_path = path
+            self.ui.lbl_admin_cover.setText(os.path.basename(path))
+
+    def _on_admin_submit(self):
+        if not self.is_admin:
             return
-        m = self.minimumSize()
-        if w >= m.width() and h >= m.height():
+        title = self.ui.admin_title.text().strip()
+        artist = self.ui.admin_artist.text().strip()
+        if not title or not artist or not self._admin_audio_path:
+            QMessageBox.warning(self, "Ошибка", "Заполните название, исполнителя и выберите аудио.")
+            return
+        artist_id = get_current_user_id(artist)
+        if not artist_id:
+            QMessageBox.warning(self, "Ошибка", f"Пользователь «{artist}» не найден.")
+            return
+
+        audio_name = os.path.basename(self._admin_audio_path)
+        shutil.copy2(self._admin_audio_path, os.path.join(MUSIC_DIR, audio_name))
+
+        cover_name = None
+        if self._admin_cover_path:
+            cover_name = os.path.basename(self._admin_cover_path)
+            shutil.copy2(self._admin_cover_path, os.path.join(COVERS_DIR, cover_name))
+
+        res = zapros_to_bd(
+            "INSERT INTO tracks (artist_id, title, audio_file, covers_file, genre, lyrics) "
+            "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+            (artist_id, title, audio_name, cover_name, self.ui.admin_genre.text().strip() or None, self.ui.admin_lyrics.toPlainText().strip() or None),
+            True
+        )
+        if res:
+            QMessageBox.information(self, "Успех", f"Трек «{title}» загружен.")
+            self.ui.admin_title.clear()
+            self.ui.admin_artist.clear()
+            self.ui.admin_genre.clear()
+            self.ui.admin_lyrics.clear()
+            self._load_tracks()
+            self.show_page(self.ui.page_home)
+
+    def _load_resolution(self):
+        w = int(settings_var["resolution"].get("w") or 0)
+        h = int(settings_var["resolution"].get("h") or 0)
+        if w >= 800 and h >= 480:
             self.resize(w, h)
 
     def eventFilter(self, obj, event):
         if obj is self.ui.label_cover and event.type() == QEvent.Type.MouseButtonPress:
-            if event.button() == Qt.MouseButton.LeftButton:
-                self.open_now_playing()
-                return True
+            self.open_now_playing()
+            return True
         return super().eventFilter(obj, event)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.ui.np_overlay.setGeometry(self.ui.centralwidget.rect())
-        if self.ui.np_lyrics_panel.isVisible() and not self._lyrics_anim:
-            w = self._lyrics_panel_width()
-            self.ui.np_lyrics_panel.setMinimumWidth(w)
-            self.ui.np_lyrics_panel.setMaximumWidth(w)
         if not (self.isMaximized() or self.isFullScreen()):
             settings_var["resolution"]["w"] = event.size().width()
             settings_var["resolution"]["h"] = event.size().height()
-            self.save_timer.start()
 
     def closeEvent(self, event):
-        self.save_timer.stop()
         save_userinfo()
         super().closeEvent(event)
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape and self.ui.np_overlay.isVisible():
             self.close_now_playing()
-            event.accept()
-            return
-        if event.key() == Qt.Key.Key_Space and not isinstance(QApplication.focusWidget(), QLineEdit):
+        elif event.key() == Qt.Key.Key_Space and not isinstance(QApplication.focusWidget(), (QLineEdit, QTextEdit)):
             self.player.toggle_play_pause()
-            event.accept()
-            return
-        if event.key() == Qt.Key.Key_F11:
+        elif event.key() == Qt.Key.Key_F11:
             self.showNormal() if self.isFullScreen() else self.showFullScreen()
-            event.accept()
-            return
-        if event.key() == Qt.Key.Key_F and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+        elif event.key() == Qt.Key.Key_F and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             if self._sidebar_collapsed:
-                self._apply_sidebar(False)
-                settings_var["sidebar"]["collapsed"] = False
-                self.save_timer.start()
+                self.toggle_sidebar()
             self.ui.lineEdit.setFocus()
-            self.ui.lineEdit.selectAll()
-            event.accept()
-            return
-        super().keyPressEvent(event)
+        else:
+            super().keyPressEvent(event)
 
     @staticmethod
     def _set_active(button, active):
@@ -1634,142 +1820,10 @@ class HomeWindow(QMainWindow):
         button.style().unpolish(button)
         button.style().polish(button)
 
-    # ===========================================================================
-    #  МЕТОДЫ ДЛЯ УПРАВЛЕНИЯ ПЛЕЙЛИСТАМИ
-    # ===========================================================================
-    def _load_playlists_list(self):
-        """Загружает и отображает список плейлистов пользователя."""
-        if not self.user_id:
-            self.ui.listPlaylists.clear()
-            item = QListWidgetItem("Войдите в аккаунт, чтобы видеть плейлисты")
-            item.setFlags(Qt.ItemFlag.NoItemFlags)
-            self.ui.listPlaylists.addItem(item)
-            return
 
-        playlists = get_user_playlists(self.user_id)
-        self.ui.listPlaylists.clear()
-
-        if not playlists:
-            item = QListWidgetItem("У вас пока нет плейлистов. Создайте первый!")
-            item.setFlags(Qt.ItemFlag.NoItemFlags)
-            self.ui.listPlaylists.addItem(item)
-            self.ui.label_playlists_header.setText("Мои плейлисты · 0")
-            return
-
-        for pl_id, pl_name in playlists:
-            item = QListWidgetItem(f"🎵 {pl_name}")
-            item.setData(Qt.ItemDataRole.UserRole, pl_id)
-            item.setData(Qt.ItemDataRole.UserRole + 1, pl_name)
-            self.ui.listPlaylists.addItem(item)
-
-        self.ui.label_playlists_header.setText(f"Мои плейлисты · {len(playlists)}")
-
-    def _on_playlist_clicked(self, item):
-        """Открывает конкретный плейлист."""
-        pl_id = item.data(Qt.ItemDataRole.UserRole)
-        pl_name = item.data(Qt.ItemDataRole.UserRole + 1)
-        if pl_id is not None:
-            self.ui.label_pl_detail_title.setText(pl_name)
-            self._load_tracks(playlist_id=pl_id)
-            self.ui.stacked_pages.setCurrentWidget(self.ui.page_playlist_detail)
-
-    def _on_create_playlist(self):
-        """Создает новый плейлист через диалоговое окно."""
-        if not self.user_id:
-            QMessageBox.warning(self, "Ошибка", "Необходимо войти в аккаунт.")
-            return
-
-        name, ok = QInputDialog.getText(self, "Новый плейлист", "Введите название:")
-        if ok and name.strip():
-            res = create_playlist_in_db(self.user_id, name.strip())
-            if res:
-                self._load_playlists_list()
-
-    def _on_add_to_playlist_context(self, position):
-        """Контекстное меню: Добавить трек в плейлист."""
-        lw = self.ui.listWidget
-        item = lw.itemAt(position)
-        if not item:
-            return
-
-        track_id = item.data(Qt.ItemDataRole.UserRole + 1)
-        track_name = item.text()
-
-        if not self.user_id:
-            QMessageBox.warning(self, "Ошибка", "Войдите в аккаунт, чтобы добавлять треки в плейлисты.")
-            return
-
-        playlists = get_user_playlists(self.user_id)
-        if not playlists:
-            QMessageBox.information(self, "Плейлисты", "Сначала создайте плейлист в разделе 'Плейлисты'.")
-            return
-
-        dialog = QDialog(self)
-        dialog.setWindowTitle(f"Добавить '{track_name}' в плейлист")
-        dialog.setMinimumWidth(300)
-        layout = QVBoxLayout(dialog)
-
-        pl_list = QListWidget()
-        for pl_id, pl_name in playlists:
-            pl_item = QListWidgetItem(pl_name)
-            pl_item.setData(Qt.ItemDataRole.UserRole, pl_id)
-            pl_list.addItem(pl_item)
-        layout.addWidget(pl_list)
-
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        layout.addWidget(buttons)
-
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            selected_item = pl_list.currentItem()
-            if selected_item:
-                pl_id = selected_item.data(Qt.ItemDataRole.UserRole)
-                if add_track_to_playlist_db(pl_id, track_id):
-                    QMessageBox.information(self, "Успех", "Трек добавлен в плейлист!")
-                else:
-                    QMessageBox.warning(self, "Ошибка", "Не удалось добавить трек.")
-
-
-def zapros_to_bd(zapros, params=None, fetch=True):
-    connection = None
-    cursor = None
-    try:
-        connection = psycopg2.connect(user="postgres",
-                                      password="1111",
-                                      host="127.0.0.1",
-                                      port="5432",
-                                      database="fresh_void")
-        cursor = connection.cursor()
-        if params is not None:
-            cursor.execute(zapros, params)
-        else:
-            cursor.execute(zapros)
-        if fetch:
-            record = cursor.fetchall()
-            connection.commit()
-            return record
-        else:
-            connection.commit()
-            return True
-    except (Exception, psycopg2.Error) as error:
-        if connection:
-            connection.rollback()
-        print(f"Ошибка при работе с PostgreSQL: {error}")
-        return None
-    finally:
-        if cursor:
-            cursor.close()
-        if connection:
-            connection.close()
-
-
-# ===========================================================================
-#  Запуск
-# ===========================================================================
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)
 
     try:
         from theme import apply_dark_theme
@@ -1785,8 +1839,8 @@ if __name__ == "__main__":
             (QPalette.ColorRole.Text, "#ffffff"),
             (QPalette.ColorRole.Button, "#1a1a20"),
             (QPalette.ColorRole.ButtonText, "#e3e3e3"),
-            (QPalette.ColorRole.Highlight, "#ff5500"),
-            (QPalette.ColorRole.HighlightedText, "#ffffff"),
+            (QPalette.ColorRole.Highlight, "#43cbcb"),
+            (QPalette.ColorRole.HighlightedText, "#0b0b0e"),
         ):
             pal.setColor(role, QColor(color))
         app.setPalette(pal)
