@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 import json
 import os
 import random
@@ -16,14 +14,14 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath,
-    QPixmap, QRadialGradient, QPen, QFontMetrics,
+    QPixmap, QRadialGradient, QPen, QFontMetrics, QAction,
 )
 from PySide6.QtWidgets import (
     QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QPushButton, QSizePolicy, QSlider,
     QStackedWidget, QVBoxLayout, QWidget, QListWidget, QListWidgetItem,
     QListView, QAbstractItemView, QScrollArea, QGraphicsOpacityEffect,
-    QMenu, QInputDialog, QMessageBox, QFileDialog, QTextEdit,
+    QMenu, QInputDialog, QMessageBox, QFileDialog, QTextEdit, QSystemTrayIcon,
 )
 
 try:
@@ -38,10 +36,7 @@ LIKES_PLAYLIST = "likes"
 os.makedirs(MUSIC_DIR, exist_ok=True)
 os.makedirs(COVERS_DIR, exist_ok=True)
 
-
-# ===========================================================================
 #  ГЕНЕРАЦИЯ ОБЛОЖЕК
-# ===========================================================================
 def render_cover(h1, h2, initials, size=320):
     pm = QPixmap(size, size)
     pm.fill(Qt.GlobalColor.transparent)
@@ -636,7 +631,7 @@ class Ui_MainWindow(object):
         lao.addWidget(self.repo_link)
         lao.addStretch(2)
         self.repo_link.setOpenExternalLinks(True)
-        self.label_about_hint = QLabel("Space — пауза · F11 — полный экран · Ctrl+F — поиск")
+        self.label_about_hint = QLabel("F11 — полный экран · Ctrl+F — поиск")
         self.label_about_hint.setStyleSheet("color:#7a7a85; font-size:13px; background:transparent;")
         self.label_about_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lao.addWidget(self.label_about_hint)
@@ -1055,10 +1050,7 @@ def save_userinfo():
 
 upload_userinfo()
 
-
-# ===========================================================================
 #  БД
-# ===========================================================================
 def zapros_to_bd(zapros, params=None, fetch=True):
     conn = None
     cur = None
@@ -1131,6 +1123,7 @@ class HomeWindow(QMainWindow):
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
         self.setWindowIcon(QIcon('icons/fresh_void.ico'))
+        self.init_tray()
         self.player = AudioPlayer(self)
 
         self._track_files = []
@@ -1141,6 +1134,7 @@ class HomeWindow(QMainWindow):
         self._current_playlist_title = ""
         self._shuffle_order = None
         self._shuffle_pos = -1
+        self._auto_nexting = False
         self._sidebar_collapsed = False
         self._sidebar_anim = None
         self._np_anim = None
@@ -1246,8 +1240,46 @@ class HomeWindow(QMainWindow):
 
         self._update_likes_count()
         self._sync_like_buttons()
+
+        if settings_var["player"].get("shuffle"):
+            self._build_shuffle_order()
+
         if playlist_id is None:
             self.apply_filter()
+
+    def init_tray(self):
+        self.tray_icon = QSystemTrayIcon(self)
+        self.tray_icon.setIcon(QIcon('icons/fresh_void.ico'))
+        self.tray_icon.setToolTip("Fresh Void")
+        menu = QMenu()
+        show_action = QAction("Показать окно", self)
+        show_action.triggered.connect(self.show_window)
+        menu.addAction(show_action)
+
+        quit_action = QAction("Выход", self)
+        quit_action.triggered.connect(self.quit_app)
+        menu.addAction(quit_action)
+
+        self.tray_icon.setContextMenu(menu)
+        self.tray_icon.show()
+
+
+    def show_window(self):
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def quit_app(self):
+        self.tray_icon.hide()
+        QApplication.quit()
+
+    def on_tray_activated(self, reason):
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self.show_window()
+
+    def closeEvent(self, event):
+        event.ignore()
+        self.hide()
 
     def _connect_signals(self):
         ui = self.ui
@@ -1318,6 +1350,8 @@ class HomeWindow(QMainWindow):
         self._on_volume_changed(int(cfg.get("volume", 70)))
         self._sync_toggle_pair(bool(cfg.get("shuffle")), self.ui.btn_shuffle, self.ui.np_btn_shuffle)
         self._sync_toggle_pair(bool(cfg.get("repeat")), self.ui.btn_repeat, self.ui.np_btn_repeat)
+        if cfg.get("shuffle") and self._track_files:
+            self._build_shuffle_order()
         self._apply_sidebar(bool(settings_var["sidebar"].get("collapsed")), animate=False)
         self._refresh_account()
         self.show_page(self.ui.page_home)
@@ -1404,6 +1438,9 @@ class HomeWindow(QMainWindow):
         self._sync_like_buttons()
         self._sync_now_playing_track()
 
+        if self._shuffle_order and idx in self._shuffle_order:
+            self._shuffle_pos = self._shuffle_order.index(idx)
+
     def _on_prev(self):
         if not self._track_files:
             return
@@ -1427,6 +1464,19 @@ class HomeWindow(QMainWindow):
                 self._play_track_by_index(self._current_track_idx + 1)
             elif settings_var["player"]["repeat"]:
                 self._play_track_by_index(0)
+
+    def _build_shuffle_order(self):
+        if not self._track_files:
+            self._shuffle_order = []
+            self._shuffle_pos = -1
+            return
+        order = list(range(len(self._track_files)))
+        random.shuffle(order)
+        if self._current_track_idx in order:
+            order.remove(self._current_track_idx)
+            order.insert(0, self._current_track_idx)
+        self._shuffle_order = order
+        self._shuffle_pos = 0
 
     # --- Плейлисты ---
     def _load_playlists_list(self):
@@ -1609,10 +1659,16 @@ class HomeWindow(QMainWindow):
 
         dur = self.ui.horizontalSliderProgress.maximum()
         if dur > 0 and pos_ms >= dur - 80 and self.player.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
-            if settings_var["player"]["repeat"]:
-                QTimer.singleShot(100, lambda: self._play_track_by_index(self._current_track_idx))
-            else:
-                QTimer.singleShot(100, self._on_next)
+            if not self._auto_nexting:
+                self._auto_nexting = True
+                if settings_var["player"]["repeat"]:
+                    QTimer.singleShot(100, lambda: self._play_track_by_index(self._current_track_idx))
+                else:
+                    QTimer.singleShot(100, self._on_next)
+                QTimer.singleShot(600, self._reset_auto_next)
+
+    def _reset_auto_next(self):
+        self._auto_nexting = False
 
     def _on_duration_from_player(self, dur_ms):
         self.ui.horizontalSliderProgress.setMaximum(dur_ms)
@@ -1651,12 +1707,11 @@ class HomeWindow(QMainWindow):
         settings_var["player"]["shuffle"] = bool(checked)
         save_userinfo()
         self._sync_toggle_pair(checked, self.ui.btn_shuffle, self.ui.np_btn_shuffle)
-        if checked and self._track_files:
-            self._shuffle_order = list(range(len(self._track_files)))
-            random.shuffle(self._shuffle_order)
-            self._shuffle_pos = 0
+        if checked:
+            self._build_shuffle_order()
         else:
             self._shuffle_order = None
+            self._shuffle_pos = -1
 
     def _on_repeat(self, checked):
         settings_var["player"]["repeat"] = bool(checked)
