@@ -36,6 +36,7 @@ LIKES_PLAYLIST = "likes"
 os.makedirs(MUSIC_DIR, exist_ok=True)
 os.makedirs(COVERS_DIR, exist_ok=True)
 
+
 #  ГЕНЕРАЦИЯ ОБЛОЖЕК
 def render_cover(h1, h2, initials, size=320):
     pm = QPixmap(size, size)
