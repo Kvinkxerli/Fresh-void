@@ -61,3 +61,5 @@
    ```bash
    python main.py
    ```
+ИЛИ cd "D:\Fresh Void"
+.\.venv\Scripts\pyinstaller.exe --clean --noconfirm --onefile --windowed --icon="icons/fresh_void.ico" --name="FreshVoid" --add-data "icons;icons" main.py
